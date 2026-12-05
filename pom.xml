@@ -1,0 +1,312 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<parent>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-parent</artifactId>
+		<version>4.2.0</version>
+		<relativePath /> <!-- lookup parent from repository -->
+	</parent>
+	<groupId>com.insurance</groupId>
+	<artifactId>agent</artifactId>
+	<version>1.0.0</version>
+	<packaging>war</packaging>
+	<name />
+	<description />
+	<url />
+	<licenses>
+		<license />
+	</licenses>
+	<developers>
+		<developer />
+	</developers>
+	<scm>
+		<connection />
+		<developerConnection />
+		<tag />
+		<url />
+	</scm>
+	<properties>
+		<java.version>21</java.version> <!-- Java 25 is EXPERIMENTAL -->
+		<!--
+		  Spring AI version used by spring-ai-bom below.
+		  Keep spring-ai-bom wired to ${spring-ai.version} so all Spring AI starters stay
+		on one matching version.
+		-->
+		<spring-ai.version>2.1.0</spring-ai.version>
+	</properties>
+
+	<dependencyManagement>
+		<dependencies>
+			<!--
+			  REQUIRED (Spring AI BOM):
+			  Purpose: Manages compatible versions for all org.springframework.ai:* starters
+			(Google GenAI, MCP Client/Server, etc.)
+			  so you do not need to hardcode individual Spring AI versions or hit version
+			conflicts.
+			-->
+			<dependency>
+				<groupId>org.springframework.ai</groupId>
+				<artifactId>spring-ai-bom</artifactId>
+				<version>${spring-ai.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+	<dependencies>
+		<!-- ==================== EXISTING PROJECT DEPENDENCIES (UNCHANGED)
+		==================== -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-restclient</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-session-data-redis</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-web</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>3.0.3</version>
+		</dependency>
+
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-devtools</artifactId>
+			<scope>runtime</scope>
+			<optional>true</optional>
+		</dependency>
+		<dependency>
+			<groupId>org.projectlombok</groupId>
+			<artifactId>lombok</artifactId>
+			<optional>true</optional>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-tomcat</artifactId>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-restclient-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-session-data-redis-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>5.2.5</version>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.commons</groupId>
+			<artifactId>commons-pool2</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.httpcomponents.client5</groupId>
+			<artifactId>httpclient5</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-spring-boot3</artifactId>
+			<version>2.2.0</version>
+		</dependency>
+		
+		<!-- Thymeleaf dependency for Ui Render-->
+		<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-thymeleaf</artifactId>
+</dependency>
+
+		<!-- ==================== SPRING AI & MCP DEPENDENCIES
+		==================== -->
+
+		<!--
+		  1. REQUIRED - Google GenAI (Gemini) Chat Model Starter
+		  Purpose: Connects your Spring Boot app to Google Gemini models using the
+		official Google GenAI SDK.
+		  Why required:
+		    - Auto-configures ChatModel and ChatClient.Builder so your agent can send
+		prompts to Gemini.
+		    - Enables @Tool / function-calling support so Gemini can automatically pick and
+		call your
+		      CustomerTool, PolicyTool, and PaymentTool methods.
+		    - Works with BOTH Gemini Developer API (spring.ai.google.genai.api-key) and
+		Vertex AI
+		      (project-id + location). Replaces the deprecated
+		spring-ai-starter-model-vertex-ai-gemini.
+		-->
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-model-google-genai</artifactId>
+		</dependency>
+
+		<!--
+		  2. REQUIRED (if this app exposes tools to external MCP clients) - MCP Server
+		WebMVC Starter
+		  Purpose: Turns your Spring WebMVC application into a Model Context Protocol
+		(MCP) Server over HTTP/SSE.
+		  Why required:
+		    - Exposes your @Tool methods (CustomerTool, PolicyTool, PaymentTool) as
+		standardized MCP tools
+		      that external MCP hosts/clients can discover and invoke over your existing
+		Spring WebMVC server.
+		  Note: Keep this if other services/clients call your tools over MCP.
+		-->
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+		</dependency>
+
+		<!--
+		  3. REQUIRED (if this app calls external MCP servers) - MCP Client Starter
+		  Purpose: Lets your Spring AI ChatClient connect to external MCP servers,
+		discover their tools,
+		  and pass those tools to Gemini during reasoning.
+		  Why required:
+		    - Auto-configures McpSyncClient / McpAsyncClient and ToolCallbackProvider beans
+		from
+		      spring.ai.mcp.client.* properties.
+		  Note: If all your @Tool beans live locally in this same app and you never
+		connect to remote MCP
+		  servers, you can remove this starter to keep startup lighter.
+		-->
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-mcp-client</artifactId>
+		</dependency>
+
+		<!-- ==================== OPTIONAL SPRING AI DEPENDENCIES (UNCOMMENT
+		ONLY WHEN NEEDED) ==================== -->
+
+		<!--
+		  OPTIONAL - Google GenAI Text Embedding Starter
+		  Purpose: Generates vector embeddings using Google Gemini embedding models.
+		  When required: Only if you later add RAG (e.g., semantic search over policy
+		PDFs, FAQs, or claim rules).
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-model-google-genai-embedding</artifactId>
+		</dependency>
+		-->
+
+		<!--
+		  OPTIONAL - Spring Boot Actuator (for Spring AI Observability & Token Metrics)
+		  Purpose: Exposes /actuator/metrics and Micrometer observations for Spring AI
+		chat latency,
+		  prompt tokens, completion tokens, and tool execution timing alongside your
+		McpTokenSizeLogger.
+		  When required: Uncomment if you want Prometheus/Grafana dashboards for Gemini
+		token usage.
+		-->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+
+		<!--Redis Dependency-->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-redis</artifactId>
+		</dependency>
+
+		<!--AOP Dependency-->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-aop</artifactId>
+			<version>3.3.5</version>
+		</dependency>
+
+
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.springframework.boot</groupId>
+				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>default-compile</id>
+						<phase>compile</phase>
+						<goals>
+							<goal>compile</goal>
+						</goals>
+						<configuration>
+							<annotationProcessorPaths>
+								<path>
+									<groupId>org.projectlombok</groupId>
+									<artifactId>lombok</artifactId>
+								</path>
+								<path>
+									<groupId>org.springframework.boot</groupId>
+									<artifactId>
+										spring-boot-configuration-processor</artifactId>
+								</path>
+							</annotationProcessorPaths>
+						</configuration>
+					</execution>
+					<execution>
+						<id>default-testCompile</id>
+						<phase>test-compile</phase>
+						<goals>
+							<goal>testCompile</goal>
+						</goals>
+						<configuration>
+							<annotationProcessorPaths>
+								<path>
+									<groupId>org.projectlombok</groupId>
+									<artifactId>lombok</artifactId>
+								</path>
+							</annotationProcessorPaths>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+	<repositories>
+		<repository>
+			<id>spring-snapshots</id>
+			<name>Spring Snapshots</name>
+			<url>https://repo.spring.io/snapshot</url>
+			<releases>
+				<enabled>false</enabled>
+			</releases>
+		</repository>
+	</repositories>
+	<pluginRepositories>
+		<pluginRepository>
+			<id>spring-snapshots</id>
+			<name>Spring Snapshots</name>
+			<url>https://repo.spring.io/snapshot</url>
+			<releases>
+				<enabled>false</enabled>
+			</releases>
+		</pluginRepository>
+	</pluginRepositories>
+
+</project>
