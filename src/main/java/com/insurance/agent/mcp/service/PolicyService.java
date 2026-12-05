@@ -53,7 +53,7 @@ public class PolicyService {
 			queryParam.put("fetchAll", fetchAll);
 
 		log.debug("Calling Policy Search API with params: {}", queryParam);
-		String url = environment.getProperty("PARAMETIX_SEARCH_POLICY_URL");
+		String url = environment.getProperty("PARAMETIX_POLICY_SEARCH_URL");
 
 		ResponseEntity<List<PolicyDTO>> serviceResponse = ThirdPartyAPIClient.invokeAPI(url, HttpMethod.GET, null,
 				queryParam, headers, null, new TypeReference<List<PolicyDTO>>() {

@@ -123,7 +123,7 @@ public class CustomerKycTool implements AiAgentTools {
 		List<CustomerDTO> raw = fetchByCustomerNumber(customerNumber, context);
 		List<CustomerKycIdentityInfo> result = raw.stream()
 				.map(c -> new CustomerKycIdentityInfo(c.getCustomerNumber(), safeList(c.getKycDocument()).stream()
-						.filter(d -> hasText(d.getAadhaarNumber()) || hasText(d.getPanNumber())
+						.filter(d -> d.getDocumentType() != null || hasText(d.getAadhaarNumber()) || hasText(d.getPanNumber())
 								|| hasText(d.getDrivingLicenseNumber()))
 						.map(d -> new KycIdentityItem(d.getKycVerificationId(), d.getDocumentType(), d.getStatus(),
 								d.getAadhaarNumber(), d.getPanNumber(), d.getDrivingLicenseNumber()))
