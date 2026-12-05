@@ -1,0 +1,8 @@
+package com.insurance.agent.ai.enums;
+
+public enum PaymentAttemptStatus {
+
+	PAID, UNPAID, FAILED, PENDING, REFUNDED, REVERSED, CHARGEBACK, EXPIRED, CANCELLED, DECLINED, PROCESSING, AUTHORIZED,
+	SETTLED, PARTIALLY_PAID;
+
+}
