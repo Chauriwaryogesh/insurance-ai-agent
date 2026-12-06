@@ -1,11 +1,12 @@
 package com.insurance.agent.ai.routing;
 
-import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.metadata.Usage;
@@ -15,84 +16,52 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import com.insurance.agent.mcp.enums.ToolDomain;
+import com.insurance.agent.mcp.tools.ToolRegistery;
 
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Fine-grained 3-Layer IntentRouter mapping queries to ONLY 1 of 9 compact sub-domains
- * (4-8 tools each) to cut Gemini tool-schema tokens by ~65-75% on free tier.
+ * 100% Generic, Plug-and-Play 3-Layer IntentRouter:
+ * - Zero hardcoded domain keywords or classifier labels: reads ONLY active domains from ToolRegistery.
+ * - Adding ClaimTool, SurrenderTool, ComplaintTool, WorkitemTool, or PolicyLoanTool works automatically.
+ * - Handles Turn-2 replies to Suggested Next Steps ("1", "option 2", "yes, check both", "haan")
+ *   using lastAssistantMessage + userPrompt in Layer 3 (~80 tokens).
  */
 @Component
 @Slf4j
 public class IntentRouter {
 
-	private static final Map<ToolDomain, List<String>> DOMAIN_KEYWORDS = new EnumMap<>(ToolDomain.class);
-
-	static {
-		DOMAIN_KEYWORDS.put(ToolDomain.CUSTOMER_CONTACT, List.of(
-				"email", "mail", "phone", "mobile", "whatsapp", "contact", "instagram", "facebook",
-				"social", "emergency", "address", "city", "pincode", "zipcode", "street"));
-
-		DOMAIN_KEYWORDS.put(ToolDomain.CUSTOMER_PROFILE, List.of(
-				"profile", "my name", "full name", "dob", "date of birth", "birth", "age", "gender",
-				"smoker", "fcu", "fraud", "active", "account status", "usercode", "user code"));
-
-		DOMAIN_KEYWORDS.put(ToolDomain.CUSTOMER_KYC, List.of(
-				"kyc", "aadhaar", "aadhar", "pan", "driving license", "dl", "document", "documents",
-				"verification", "verified", "unverified", "rejected reason", "confidence score"));
-
-		DOMAIN_KEYWORDS.put(ToolDomain.POLICY_BANK, List.of(
-				"bank account", "default bank", "linked bank", "ifsc", "credit score", "credit report",
-				"eligible for debit", "last debit", "bank verification"));
-
-		DOMAIN_KEYWORDS.put(ToolDomain.POLICY_BENEFICIARY, List.of(
-				"beneficiary", "beneficiaries", "nominee", "nominees", "allocation", "share percentage",
-				"relationship"));
-
-		DOMAIN_KEYWORDS.put(ToolDomain.POLICY_CORE, List.of(
-				"policy", "policies", "sum assured", "maturity", "tenure", "lapse", "expiry", "expired",
-				"premium", "auto debit", "autodebit", "grace period", "claim registered", "surrender",
-				"workitem", "complaint"));
-
-		DOMAIN_KEYWORDS.put(ToolDomain.PAYMENT_MODE, List.of(
-				"upi", "vpa", "utr", "neft", "rtgs", "imps", "bank transfer", "credit card",
-				"debit card", "card", "cheque", "check", "dishonour", "bounce", "mandate"));
-
-		DOMAIN_KEYWORDS.put(ToolDomain.PAYMENT_ATTEMPTS, List.of(
-				"attempt", "attempts", "failed", "failure", "reversed", "reversal", "declined",
-				"gateway", "order id", "reference no", "authorization code", "wallet", "paid by"));
-
-		DOMAIN_KEYWORDS.put(ToolDomain.PAYMENT_SUMMARY, List.of(
-				"payment", "payments", "paid", "unpaid", "installment", "installments", "emi",
-				"overdue", "late fee", "late days", "due date", "settlement", "transaction", "txn",
-				"approved by", "cancelled", "cancellation", "receipt"));
-	}
-
 	private static final List<String> GREETING_KEYWORDS = List.of(
 			"hi", "hello", "hey", "good morning", "good afternoon", "good evening", "thanks", "thank you");
 
-	private static final String CLASSIFIER_SYSTEM_PROMPT = """
-			Classify the insurance query into 1-2 labels from:
-			CUSTOMER_PROFILE, CUSTOMER_CONTACT, CUSTOMER_KYC,
-			POLICY_CORE, POLICY_BANK, POLICY_BENEFICIARY,
-			PAYMENT_SUMMARY, PAYMENT_ATTEMPTS, PAYMENT_MODE,
-			GENERAL, CLARIFY.
-			Reply ONLY with comma-separated uppercase labels. No explanation.
-			""";
+	private static final Pattern OPTION_OR_AFFIRMATIVE = Pattern.compile(
+			"^(yes|yeah|yep|yup|ok|okay|sure|haan|ha|ji|go ahead|proceed|both|all|check both|check all|option\\s*[1-3]|[1-3]|first|second|third|1st|2nd|3rd)[.!\\s]*$",
+			Pattern.CASE_INSENSITIVE);
 
 	private final ChatClient classifierChatClient;
+	private final ToolRegistery toolRegistry;
+	private final String dynamicClassifierSystemPrompt;
 
 	@Value("${spring.ai.google.genai.chat.options.model}")
 	private String aiModel;
 
-	@Value("${spring.ai.google.genai.chat.options.temperature :0.0}")
-	private Double temperature;
-	
-	public IntentRouter(ChatClient.Builder chatClientBuilder) {
+	public IntentRouter(ChatClient.Builder chatClientBuilder, ToolRegistery toolRegistry) {
 		this.classifierChatClient = chatClientBuilder.build();
+		this.toolRegistry = toolRegistry;
+		this.dynamicClassifierSystemPrompt = buildDynamicClassifierPrompt(toolRegistry);
+		log.info("[INTENT-ROUTER] Built dynamic classifier for {} active domain(s): {}",
+				toolRegistry.getActiveDomains().size(), toolRegistry.getActiveDomains());
 	}
 
+	/**
+	 * Backwards-compatible overload (when lastAssistantMessage is not passed).
+	 */
 	public Set<ToolDomain> detectDomains(String userPrompt, String lastUserMessage, ToolDomain lastDomain) {
+		return detectDomains(userPrompt, lastUserMessage, null, lastDomain);
+	}
+
+	public Set<ToolDomain> detectDomains(String userPrompt, String lastUserMessage, String lastAssistantMessage,
+			ToolDomain lastDomain) {
 		if (userPrompt == null || userPrompt.trim().isEmpty()) {
 			return EnumSet.of(ToolDomain.CLARIFY);
 		}
@@ -104,48 +73,68 @@ public class IntentRouter {
 			return EnumSet.of(ToolDomain.GENERAL);
 		}
 
-		// Layer 1: Score all 9 fine-grained sub-domains (0 tokens)
-		int bestScore = 0;
-		Set<ToolDomain> topDomains = EnumSet.noneOf(ToolDomain.class);
+		// Turn-2 suggestion selection ("1", "option 2", "yes, check both", "haan") -> resolve via Assistant's last message
+		if (isOptionOrAffirmative(normalized) && lastAssistantMessage != null && !lastAssistantMessage.isBlank()) {
+			log.info("[INTENT-ROUTER] Detected Turn-2 suggestion reply '{}' -> routing via Layer 3 with last assistant context",
+					userPrompt);
+			return classifyWithLlm(userPrompt, lastUserMessage, lastAssistantMessage, EnumSet.noneOf(ToolDomain.class));
+		}
 
-		for (Map.Entry<ToolDomain, List<String>> entry : DOMAIN_KEYWORDS.entrySet()) {
-			int score = scoreKeywords(normalized, entry.getValue());
-			if (score > bestScore) {
-				bestScore = score;
-				topDomains = EnumSet.of(entry.getKey());
-			} else if (score > 0 && score == bestScore) {
-				topDomains.add(entry.getKey());
+		// Layer 1: Dynamic word-boundary keyword matching across ONLY active registered domains (0 tokens)
+		Set<ToolDomain> matched = EnumSet.noneOf(ToolDomain.class);
+		for (Map.Entry<ToolDomain, List<String>> entry : toolRegistry.getActiveDomainKeywords().entrySet()) {
+			if (scoreKeywords(normalized, entry.getValue()) > 0) {
+				matched.add(entry.getKey());
 			}
 		}
 
-		// Single clear winner -> return immediately with 0 extra LLM tokens
-		if (bestScore > 0 && topDomains.size() == 1) {
-			log.info("[INTENT-ROUTER] Layer=1 (Keyword) | domains={} | score={} | extraTokens=0",
-					topDomains, bestScore);
-			return topDomains;
+		// Prioritize DIAGNOSTIC alone when matched cleanly (only 2 composite tools)
+		if (matched.contains(ToolDomain.DIAGNOSTIC) && matched.size() <= 2) {
+			log.info("[INTENT-ROUTER] Layer=1 (Diagnostic) | domains=[DIAGNOSTIC] | extraTokens=0");
+			return EnumSet.of(ToolDomain.DIAGNOSTIC);
+		}
+
+		// Proactive cross-check: if asking WHY a payment failed, also attach POLICY_BANK (if active)
+		if (matched.contains(ToolDomain.PAYMENT_ATTEMPTS)
+				&& toolRegistry.getActiveDomains().contains(ToolDomain.POLICY_BANK)
+				&& (normalized.contains("why") || normalized.contains("reason"))
+				&& matched.size() < 3) {
+			matched.add(ToolDomain.POLICY_BANK);
+		}
+
+		if (!matched.isEmpty() && matched.size() <= 3) {
+			log.info("[INTENT-ROUTER] Layer=1 (Keyword) | domains={} | extraTokens=0", matched);
+			return matched;
 		}
 
 		// Layer 2: Short follow-up carry-over from Redis lastDomain (0 tokens)
-		if (bestScore == 0 && lastDomain != null && isShortFollowUp(normalized)) {
+		if (matched.isEmpty() && lastDomain != null && toolRegistry.getActiveDomains().contains(lastDomain)
+				&& isShortFollowUp(normalized)) {
 			log.info("[INTENT-ROUTER] Layer=2 (Redis-CarryOver) | domains=[{}] | extraTokens=0", lastDomain);
 			return EnumSet.of(lastDomain);
 		}
 
-		// Layer 3: Tiny tool-free Gemini classifier (~70 tokens) for ties/ambiguous/non-English
-		return classifyWithLlm(userPrompt, lastUserMessage, topDomains);
+		// Layer 3: Tiny tool-free Gemini classifier (~70-90 tokens) across ONLY active domains
+		return classifyWithLlm(userPrompt, lastUserMessage, lastAssistantMessage, matched);
 	}
 
-	private Set<ToolDomain> classifyWithLlm(String userPrompt, String lastUserMessage, Set<ToolDomain> hints) {
+	private Set<ToolDomain> classifyWithLlm(String userPrompt, String lastUserMessage, String lastAssistantMessage,
+			Set<ToolDomain> hints) {
 		long start = System.currentTimeMillis();
 		try {
-			String input = (lastUserMessage != null && !lastUserMessage.isBlank())
-					? "Previous: " + lastUserMessage + "\nQuery: " + userPrompt
-					: "Query: " + userPrompt;
+			StringBuilder input = new StringBuilder();
+			if (lastUserMessage != null && !lastUserMessage.isBlank()) {
+				input.append("PrevUser: ").append(lastUserMessage).append('\n');
+			}
+			if (lastAssistantMessage != null && !lastAssistantMessage.isBlank()) {
+				input.append("PrevAssistant: ").append(lastAssistantMessage).append('\n');
+			}
+			input.append("Query: ").append(userPrompt);
 
 			ChatResponse response = classifierChatClient.prompt()
-					.system(CLASSIFIER_SYSTEM_PROMPT)
-					.user(input)
-					.options(ChatOptions.builder().model(aiModel).temperature(temperature).maxTokens(20))
+					.system(dynamicClassifierSystemPrompt)
+					.user(input.toString())
+					.options(ChatOptions.builder().model(aiModel).temperature(0.0).maxTokens(25))
 					.call()
 					.chatResponse();
 
@@ -159,7 +148,7 @@ public class IntentRouter {
 					? response.getMetadata().getUsage()
 					: null;
 
-			Set<ToolDomain> parsed = parseLabels(raw);
+			Set<ToolDomain> parsed = parseActiveLabels(raw);
 			if (parsed.isEmpty()) {
 				parsed = !hints.isEmpty() ? hints : EnumSet.of(ToolDomain.CLARIFY);
 			}
@@ -175,13 +164,31 @@ public class IntentRouter {
 		}
 	}
 
-	private Set<ToolDomain> parseLabels(String raw) {
+	private String buildDynamicClassifierPrompt(ToolRegistery registry) {
+		String activeLines = registry.getActiveDomainDescriptions().entrySet().stream()
+				.map(e -> "- " + e.getKey().name() + ": " + e.getValue())
+				.collect(Collectors.joining("\n"));
+
+		return """
+				Classify the user's insurance query (or their chosen option from PrevAssistant's Suggested Next Steps) into 1-2 labels from ONLY these active labels:
+				%s
+				- GENERAL: Greetings or general insurance questions needing no live data
+				- CLARIFY: Too vague to pick any domain
+				Reply ONLY with comma-separated uppercase labels. No explanation.
+				""".formatted(activeLines);
+	}
+
+	private Set<ToolDomain> parseActiveLabels(String raw) {
+		Set<ToolDomain> active = toolRegistry.getActiveDomains();
 		Set<ToolDomain> result = EnumSet.noneOf(ToolDomain.class);
 		for (String token : raw.split("[,\\s]+")) {
 			String clean = token.replaceAll("[^A-Z_]", "");
 			if (clean.isEmpty()) continue;
 			try {
-				result.add(ToolDomain.valueOf(clean));
+				ToolDomain domain = ToolDomain.valueOf(clean);
+				if (domain == ToolDomain.GENERAL || domain == ToolDomain.CLARIFY || active.contains(domain)) {
+					result.add(domain);
+				}
 			} catch (IllegalArgumentException ignored) {
 			}
 		}
@@ -191,7 +198,9 @@ public class IntentRouter {
 	private int scoreKeywords(String text, List<String> keywords) {
 		int score = 0;
 		for (String kw : keywords) {
-			if (text.contains(kw)) score++;
+			if (Pattern.compile("(?i).*\\b" + Pattern.quote(kw) + "\\b.*").matcher(text).matches()) {
+				score++;
+			}
 		}
 		return score;
 	}
@@ -200,10 +209,14 @@ public class IntentRouter {
 		return normalized.length() <= 25 && GREETING_KEYWORDS.stream().anyMatch(normalized::equals);
 	}
 
+	private boolean isOptionOrAffirmative(String normalized) {
+		return normalized.length() <= 30 && OPTION_OR_AFFIRMATIVE.matcher(normalized).matches();
+	}
+
 	private boolean isShortFollowUp(String normalized) {
 		String[] words = normalized.split("\\s+");
 		return words.length <= 6 && (normalized.contains("more") || normalized.contains("details")
-				|| normalized.contains("why") || normalized.contains("when") || normalized.contains("second")
-				|| normalized.contains("last") || normalized.contains("that") || normalized.contains("it"));
+				|| normalized.contains("why") || normalized.contains("when") || normalized.contains("that")
+				|| normalized.contains("it"));
 	}
 }

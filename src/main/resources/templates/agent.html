@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Insurance Agent AI — Chat Studio</title>
+  <title>Insurance Agent AI</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
@@ -18,7 +18,17 @@
       margin: 0;
     }
 
-    /* Gemini-style animated thinking dots */
+    /* Gemini gradient accents */
+    .gemini-sparkle {
+      background: linear-gradient(135deg, #4285f4 0%, #9b72cb 52%, #d96570 100%);
+    }
+    .gemini-text-gradient {
+      background: linear-gradient(90deg, #4285f4 0%, #9b72cb 50%, #d96570 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Thinking dots & shimmer bar */
     .thinking-dot {
       width: 7px;
       height: 7px;
@@ -33,67 +43,105 @@
 
     @keyframes bounceDot {
       0%, 80%, 100% { transform: scale(0.55); opacity: 0.4; }
-      40% { transform: scale(1.05); opacity: 1; }
+      40% { transform: scale(1.08); opacity: 1; }
     }
 
-    .gemini-sparkle {
-      background: linear-gradient(135deg, #4285f4 0%, #9b72cb 52%, #d96570 100%);
+    .shimmer-bar {
+      height: 10px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #eef2ff 25%, #dbeafe 50%, #f3e8ff 75%);
+      background-size: 200% 100%;
+      animation: shimmerMove 1.5s infinite linear;
+    }
+    @keyframes shimmerMove {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
     }
 
-    .gemini-text-gradient {
-      background: linear-gradient(90deg, #4285f4 0%, #9b72cb 50%, #d96570 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    /* Smooth Gemini-style message & suggestion entrance */
+    .fade-slide-in {
+      animation: fadeSlideIn 0.28s ease-out both;
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Subtle custom scrollbars */
+    /* Streaming cursor */
+    .stream-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 14px;
+      background: #4285f4;
+      margin-left: 2px;
+      vertical-align: middle;
+      animation: blinkCursor 0.9s infinite;
+    }
+    @keyframes blinkCursor {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    /* Collapsible desktop sidebar transition */
+    #sidebar {
+      transition: width 0.22s ease, padding 0.22s ease, transform 0.22s ease, opacity 0.18s ease;
+    }
+    #sidebar.desktop-collapsed {
+      width: 0 !important;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      border-right-width: 0 !important;
+      overflow: hidden !important;
+      opacity: 0;
+    }
+
+    /* Custom scrollbars */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #dadce0; border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: #bdc1c6; }
 
-    /* Print fallback styling if PDF library is offline */
     @media print {
       aside, header, footer, .no-print { display: none !important; }
-      main { height: auto !important; overflow: visible !important; }
-      #chatScrollArea { overflow: visible !important; height: auto !important; }
+      main, #chatScrollArea { overflow: visible !important; height: auto !important; }
     }
   </style>
 </head>
-<body class="h-screen w-screen overflow-hidden flex bg-white text-[#1f1f1f]">
+<body class="h-screen w-screen overflow-hidden flex bg-[#fcfdff] text-[#1f1f1f]">
 
-  <!-- ==================== LEFT SIDEBAR (NEW CHAT ONLY, NO HISTORY) ==================== -->
+  <!-- ==================== COLLAPSIBLE LEFT SIDEBAR ==================== -->
   <aside id="sidebar"
-    class="fixed inset-y-0 left-0 z-30 w-64 bg-[#f0f4f9] border-r border-slate-200/80 flex flex-col justify-between p-4 transform -translate-x-full md:translate-x-0 md:static transition-transform duration-200 ease-out shrink-0">
-    <div>
-      <!-- Brand -->
-      <div class="flex items-center justify-between mb-6">
+    class="fixed inset-y-0 left-0 z-30 w-64 bg-[#f0f4f9] border-r border-slate-200/80 flex flex-col justify-between p-4 transform -translate-x-full md:translate-x-0 md:static shrink-0">
+    <div class="min-w-[220px]">
+      <!-- Brand + Collapse -->
+      <div class="flex items-center justify-between mb-5">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-xl gemini-sparkle flex items-center justify-center text-white shadow-sm">
             <i data-lucide="sparkles" class="w-4 h-4"></i>
           </div>
           <div>
             <div class="text-sm font-semibold text-slate-800 leading-tight">Insurance AI</div>
-            <div class="text-[11px] text-slate-500">Testing Console</div>
+            <div class="text-[11px] text-slate-500">Agent Studio</div>
           </div>
         </div>
-        <button id="closeSidebarBtn" type="button"
-          class="md:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70" aria-label="Close sidebar">
-          <i data-lucide="x" class="w-4 h-4"></i>
+        <button id="collapseSidebarInsideBtn" type="button" title="Collapse sidebar"
+          class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/80 hover:text-slate-800 transition cursor-pointer"
+          aria-label="Collapse sidebar">
+          <i data-lucide="panel-left-close" class="w-4 h-4"></i>
         </button>
       </div>
 
       <!-- New Chat Button -->
       <button id="newChatBtn" type="button"
-        class="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-[#dde3ea] hover:bg-[#d2dae4] text-slate-800 text-sm font-medium transition cursor-pointer shadow-xs">
+        class="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-[#dde3ea] hover:bg-[#d2dae4] text-slate-800 text-sm font-medium transition cursor-pointer">
         <i data-lucide="plus" class="w-4 h-4"></i>
         <span>New chat</span>
       </button>
 
-      <!-- Active Session Card (No chat history, per testing phase) -->
-      <div class="mt-6 rounded-2xl bg-white/80 border border-slate-200/80 p-3.5 space-y-2.5">
+      <!-- Active Session Card (No history list — testing phase) -->
+      <div class="mt-5 rounded-2xl bg-white/90 border border-slate-200/80 p-3.5 space-y-2.5 shadow-xs">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Active Session</span>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Session</span>
           <button id="editConfigBtn" type="button"
             class="text-[11px] font-medium text-blue-600 hover:text-blue-700 hover:underline cursor-pointer">
             Edit
@@ -110,29 +158,35 @@
             <span id="sidebarUserCode" class="font-medium text-slate-800 truncate max-w-[130px]">Not set</span>
           </div>
           <div class="flex items-center justify-between gap-2">
-            <span class="text-slate-500">Session</span>
-            <span id="sidebarSessionId" class="font-mono text-[11px] text-slate-600 truncate max-w-[130px]">—</span>
+            <span class="text-slate-500">Session ID</span>
+            <span id="sidebarSessionId" class="font-mono text-[11px] text-slate-600 truncate max-w-[120px]">—</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+            <span class="text-slate-500">Config</span>
+            <span id="urlConfigBadge" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+              url.html
+            </span>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Bottom Mode Switcher -->
-    <div class="pt-4 border-t border-slate-200/80 space-y-2">
+    <div class="pt-4 border-t border-slate-200/80 space-y-2 min-w-[220px]">
       <div class="flex items-center justify-between text-xs text-slate-600">
-        <span class="font-medium">Connection Mode</span>
+        <span class="font-medium">Mode</span>
         <button id="modeToggleBtn" type="button"
           class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 hover:bg-emerald-200 transition cursor-pointer">
           Live API
         </button>
       </div>
-      <p id="modeHintText" class="text-[11px] text-slate-500 leading-snug">
-        Streams SSE from your configured endpoint. Switch to Demo if testing without a local server.
+      <p id="modeHintText" class="text-[11px] text-slate-500 leading-snug break-all">
+        Endpoint resolved dynamically from url.html
       </p>
     </div>
   </aside>
 
-  <!-- Mobile Sidebar Backdrop -->
+  <!-- Mobile Backdrop -->
   <div id="sidebarBackdrop" class="fixed inset-0 bg-black/30 z-20 hidden md:hidden"></div>
 
   <!-- ==================== MAIN WORKSPACE ==================== -->
@@ -140,15 +194,17 @@
 
     <!-- Top Header -->
     <header class="h-14 border-b border-slate-100 px-4 md:px-6 flex items-center justify-between shrink-0 bg-white/95 backdrop-blur">
-      <div class="flex items-center gap-3 min-w-0">
-        <button id="openSidebarBtn" type="button"
-          class="md:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Open menu">
-          <i data-lucide="menu" class="w-5 h-5"></i>
+      <div class="flex items-center gap-2.5 min-w-0">
+        <!-- Universal Sidebar Toggle Button (Desktop Collapse/Expand + Mobile Open) -->
+        <button id="toggleSidebarBtn" type="button" title="Toggle sidebar"
+          class="p-2 -ml-1.5 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
+          aria-label="Toggle sidebar">
+          <i id="toggleSidebarIcon" data-lucide="panel-left" class="w-5 h-5"></i>
         </button>
         <div class="flex items-center gap-2 min-w-0">
           <span class="text-base font-semibold text-slate-800 truncate">Insurance Agent AI</span>
           <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700">
-            Read-Only
+            Read-Only Agent
           </span>
         </div>
       </div>
@@ -166,8 +222,8 @@
     <main id="chatScrollArea" class="flex-1 overflow-y-auto px-4 md:px-6 py-6">
       <div class="max-w-3xl mx-auto">
 
-        <!-- Welcome State (shown when chat is empty) -->
-        <section id="welcomeState" class="py-10 md:py-16 text-center space-y-6">
+        <!-- Welcome State -->
+        <section id="welcomeState" class="py-10 md:py-14 text-center space-y-6 fade-slide-in">
           <div class="w-12 h-12 mx-auto rounded-2xl gemini-sparkle flex items-center justify-center text-white shadow-md">
             <i data-lucide="sparkles" class="w-6 h-6"></i>
           </div>
@@ -177,31 +233,46 @@
               <span id="welcomeUserName" class="text-slate-800">Insurance Assistant</span>
             </h1>
             <p class="text-sm text-slate-500 max-w-md mx-auto">
-              Ask about customer profile, KYC status, policy details, beneficiaries, or recent payments.
+              Ask about customer details, policies, KYC, payments, or run a full policy health check.
             </p>
           </div>
 
-          <!-- Quick Starter Prompts -->
+          <!-- Starter Prompt Cards -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-xl mx-auto pt-2 text-left">
-            <button type="button" data-prompt="What is my registered email address?"
-              class="starter-chip p-3.5 rounded-2xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 transition text-xs text-slate-700 flex items-center gap-2.5 cursor-pointer">
-              <i data-lucide="mail" class="w-4 h-4 text-blue-600 shrink-0"></i>
-              <span>What is my registered email address?</span>
+            <button type="button" data-prompt="Provide me email and policy details"
+              class="starter-chip group p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-blue-300 hover:shadow-xs transition text-xs text-slate-700 flex items-center justify-between gap-2 cursor-pointer">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="mail" class="w-4 h-4 text-blue-600 shrink-0"></i>
+                <span>Provide me email and policy details</span>
+              </span>
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 shrink-0"></i>
             </button>
-            <button type="button" data-prompt="Show my policy status and maturity date"
-              class="starter-chip p-3.5 rounded-2xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 transition text-xs text-slate-700 flex items-center gap-2.5 cursor-pointer">
-              <i data-lucide="shield-check" class="w-4 h-4 text-purple-600 shrink-0"></i>
-              <span>Show my policy status and maturity date</span>
+
+            <button type="button" data-prompt="Check my policy health and any risks"
+              class="starter-chip group p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-purple-300 hover:shadow-xs transition text-xs text-slate-700 flex items-center justify-between gap-2 cursor-pointer">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="activity" class="w-4 h-4 text-purple-600 shrink-0"></i>
+                <span>Check my policy health and risks</span>
+              </span>
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-400 group-hover:text-purple-600 shrink-0"></i>
             </button>
+
             <button type="button" data-prompt="Check if I have any overdue payments or late fees"
-              class="starter-chip p-3.5 rounded-2xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 transition text-xs text-slate-700 flex items-center gap-2.5 cursor-pointer">
-              <i data-lucide="credit-card" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-              <span>Check if I have any overdue payments</span>
+              class="starter-chip group p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 hover:shadow-xs transition text-xs text-slate-700 flex items-center justify-between gap-2 cursor-pointer">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="credit-card" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                <span>Check overdue payments &amp; late fees</span>
+              </span>
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600 shrink-0"></i>
             </button>
-            <button type="button" data-prompt="What is my current KYC verification status?"
-              class="starter-chip p-3.5 rounded-2xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 transition text-xs text-slate-700 flex items-center gap-2.5 cursor-pointer">
-              <i data-lucide="file-check" class="w-4 h-4 text-amber-600 shrink-0"></i>
-              <span>What is my current KYC status?</span>
+
+            <button type="button" data-prompt="Am I eligible to file a claim or surrender?"
+              class="starter-chip group p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 hover:shadow-xs transition text-xs text-slate-700 flex items-center justify-between gap-2 cursor-pointer">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="shield-check" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                <span>Check claim or surrender eligibility</span>
+              </span>
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-600 shrink-0"></i>
             </button>
           </div>
         </section>
@@ -212,11 +283,11 @@
       </div>
     </main>
 
-    <!-- Bottom Gemini-Style Prompt Input -->
-    <footer class="px-4 md:px-6 pb-4 pt-2 bg-white shrink-0">
+    <!-- Bottom Gemini Prompt Bar -->
+    <footer class="px-4 md:px-6 pb-4 pt-2 bg-[#fcfdff] shrink-0">
       <div class="max-w-3xl mx-auto">
         <form id="chatForm"
-          class="flex items-end gap-2 bg-[#f0f4f9] rounded-3xl px-4 py-2.5 border border-transparent focus-within:border-blue-300 focus-within:bg-white focus-within:shadow-sm transition">
+          class="flex items-end gap-2 bg-[#f0f4f9] rounded-3xl px-4 py-2.5 border border-slate-200/70 focus-within:border-blue-400 focus-within:bg-white focus-within:shadow-sm transition">
           <textarea id="promptInput" rows="1" placeholder="Ask Insurance Agent AI..."
             class="flex-1 bg-transparent border-0 outline-none resize-none text-sm text-slate-800 placeholder:text-slate-500 max-h-36 py-1.5 leading-relaxed"></textarea>
           <button id="sendBtn" type="submit"
@@ -226,7 +297,7 @@
           </button>
         </form>
         <p class="text-[11px] text-center text-slate-400 mt-2">
-          Insurance Agent AI is read-only and displays live account details. Verify critical figures before acting.
+          Insurance Agent AI is read-only. Click any suggested next step below an answer to continue automatically.
         </p>
       </div>
     </footer>
@@ -234,14 +305,14 @@
 
   <!-- ==================== ON-LOAD CREDENTIALS MODAL ==================== -->
   <div id="setupModal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl shadow-xl border border-slate-200 w-full max-w-md p-6 space-y-5">
+    <div class="bg-white rounded-3xl shadow-xl border border-slate-200 w-full max-w-md p-6 space-y-5 fade-slide-in">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-2xl gemini-sparkle flex items-center justify-center text-white shrink-0">
           <i data-lucide="sparkles" class="w-5 h-5"></i>
         </div>
         <div>
           <h2 class="text-base font-semibold text-slate-900">Start Insurance AI Session</h2>
-          <p class="text-xs text-slate-500">Enter customer details and auth headers for this testing session.</p>
+          <p class="text-xs text-slate-500">Enter customer details and auth headers. API URL is loaded from <code class="text-[11px]">url.html</code>.</p>
         </div>
       </div>
 
@@ -260,15 +331,15 @@
 
         <div>
           <label for="inputToken" class="block text-xs font-medium text-slate-700 mb-1">Auth Token *</label>
-          <input id="inputToken" type="text" required value="ewrwrer" placeholder="Enter bearer / session token"
+          <input id="inputToken" type="text" required value="ewrwrer" placeholder="Enter auth token"
             class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="sm:col-span-2">
-            <label for="inputApiUrl" class="block text-xs font-medium text-slate-700 mb-1">SSE API Endpoint</label>
-            <input id="inputApiUrl" type="text" value="http://localhost:8099/insurance-ai/v1/stream-ask"
-              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label for="inputApiUrl" class="block text-xs font-medium text-slate-700 mb-1">Ask API (from url.html)</label>
+            <input id="inputApiUrl" type="text" readonly
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-mono focus:outline-none" />
           </div>
           <div>
             <label for="inputLanguage" class="block text-xs font-medium text-slate-700 mb-1">Language</label>
@@ -297,7 +368,7 @@
     </div>
   </div>
 
-  <!-- ==================== SHARE MESSAGE MODAL ==================== -->
+  <!-- ==================== SHARE MODAL ==================== -->
   <div id="shareModal" class="fixed inset-0 z-50 bg-slate-900/40 hidden items-center justify-center p-4">
     <div class="bg-white rounded-3xl shadow-xl border border-slate-200 w-full max-w-md p-5 space-y-4">
       <div class="flex items-center justify-between">
@@ -317,7 +388,7 @@
     </div>
   </div>
 
-  <!-- ==================== REPORT MESSAGE MODAL ==================== -->
+  <!-- ==================== REPORT MODAL ==================== -->
   <div id="reportModal" class="fixed inset-0 z-50 bg-slate-900/40 hidden items-center justify-center p-4">
     <div class="bg-white rounded-3xl shadow-xl border border-slate-200 w-full max-w-md p-5 space-y-4">
       <div class="flex items-center justify-between">
@@ -356,7 +427,7 @@
     </div>
   </div>
 
-  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <!-- ==================== TOAST ==================== -->
   <div id="toast"
     class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
   </div>
@@ -370,13 +441,14 @@
         token: '',
         userLanguage: 'en',
         sourceSystem: 'WEB',
-        apiUrl: 'http://localhost:8099/insurance-ai/v1/stream-ask',
+        apiUrl: '', // Loaded dynamically from static url.html (window.AppConfig.ENDPOINTS.CHATBOT_ASK)
+        urlSource: 'loading',
         sessionId: generateUuid(),
         conversationId: generateNumericId(),
         demoMode: false,
+        sidebarCollapsed: false,
         isStreaming: false,
-        initialized: false,
-        messages: [], // { id, role, content, model, promptTokens, completionTokens, totalTokens, timestamp, reported }
+        messages: [],
         activeReportMessageId: null,
         waitingTimerId: null,
         toastTimerId: null
@@ -384,20 +456,21 @@
 
       const WAITING_PHRASES = [
         'Analyzing your prompt...',
-        'Selecting the right insurance tool...',
+        'Selecting the right insurance tools...',
         'Fetching live details securely...',
-        'Response will be ready in a few seconds...'
+        'Preparing your insights & next steps...'
       ];
 
-      /* ==================== DOM REFERENCES ==================== */
+      /* ==================== DOM REFS ==================== */
       const sidebar = document.getElementById('sidebar');
       const sidebarBackdrop = document.getElementById('sidebarBackdrop');
-      const openSidebarBtn = document.getElementById('openSidebarBtn');
-      const closeSidebarBtn = document.getElementById('closeSidebarBtn');
+      const toggleSidebarBtn = document.getElementById('toggleSidebarBtn');
+      const collapseSidebarInsideBtn = document.getElementById('collapseSidebarInsideBtn');
       const newChatBtn = document.getElementById('newChatBtn');
       const editConfigBtn = document.getElementById('editConfigBtn');
       const modeToggleBtn = document.getElementById('modeToggleBtn');
       const modeHintText = document.getElementById('modeHintText');
+      const urlConfigBadge = document.getElementById('urlConfigBadge');
       const downloadPdfBtn = document.getElementById('downloadPdfBtn');
 
       const sidebarCustomerNo = document.getElementById('sidebarCustomerNo');
@@ -436,6 +509,42 @@
 
       const toastEl = document.getElementById('toast');
 
+      /* ==================== DYNAMIC URL.HTML LOADER (NO HARDCODED URLS) ==================== */
+      async function loadApiConfigFromUrlHtml() {
+        // 1. Check if url.html was already injected into the page
+        if (window.AppConfig && window.AppConfig.ENDPOINTS && window.AppConfig.ENDPOINTS.CHATBOT_ASK) {
+          state.apiUrl = window.AppConfig.ENDPOINTS.CHATBOT_ASK;
+          state.urlSource = 'url.html';
+          return;
+        }
+
+        // 2. Dynamically fetch static url.html from same origin and execute its config script
+        try {
+          const res = await fetch('url.html', { cache: 'no-store' });
+          if (res.ok) {
+            const htmlText = await res.text();
+            const match = htmlText.match(/<script[^>]*>([\s\S]*?)<\/script>/i);
+            if (match && match[1]) {
+              // Guard against accidental stray comment lines like "port is 8099"
+              const sanitizedScript = match[1].replace(/^\s*port\s+is\s+\d+\s*$/gim, '// $&');
+              new Function(sanitizedScript)();
+              if (window.AppConfig && window.AppConfig.ENDPOINTS && window.AppConfig.ENDPOINTS.CHATBOT_ASK) {
+                state.apiUrl = window.AppConfig.ENDPOINTS.CHATBOT_ASK;
+                state.urlSource = 'url.html';
+                return;
+              }
+            }
+          }
+        } catch (err) {
+          // Falls back cleanly when opened outside Spring Boot static server
+        }
+
+        // 3. Relative origin fallback (never hardcodes a host/port)
+        const origin = window.location.origin && window.location.origin !== 'null' ? window.location.origin : '';
+        state.apiUrl = `${origin}/insurance-ai/v1/stream-ask`;
+        state.urlSource = origin ? 'origin-fallback' : 'demo-ready';
+      }
+
       /* ==================== HELPERS ==================== */
       function generateUuid() {
         if (window.crypto && typeof window.crypto.randomUUID === 'function') {
@@ -456,15 +565,12 @@
         state.toastTimerId = setTimeout(() => {
           toastEl.classList.remove('opacity-100');
           toastEl.classList.add('opacity-0');
-        }, 2600);
+        }, 2500);
       }
 
       function copyText(text) {
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(
-            () => showToast('Copied to clipboard'),
-            () => fallbackCopy(text)
-          );
+          navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard'), () => fallbackCopy(text));
         } else {
           fallbackCopy(text);
         }
@@ -495,17 +601,138 @@
           .replace(/'/g, '&#39;');
       }
 
-      function formatMessageHtml(text) {
-        const safe = escapeHtml(text);
-        // Basic bold (**text**), inline code (`code`), and line breaks
-        return safe
+      /**
+       * Splits an AI response into:
+       *  - mainBody: the analytical answer before "Suggested Next Steps"
+       *  - suggestions: array of clickable suggestion strings extracted from numbered/bulleted lines
+       */
+      function parseResponseAndSuggestions(fullText) {
+        if (!fullText) return { mainBody: '', suggestions: [] };
+
+        const headingRegex = /(?:^|\n)\s*(?:#{1,4}\s*|\*\*\s*)?Suggested Next Steps(?:\s*\*\*)?:?\s*\n([\s\S]*)$/i;
+        const match = fullText.match(headingRegex);
+        if (!match) {
+          return { mainBody: fullText.trim(), suggestions: [] };
+        }
+
+        const mainBody = fullText.slice(0, match.index).trim();
+        const rawBlock = match[1] || '';
+        const suggestions = [];
+
+        rawBlock.split(/\r?\n/).forEach((line) => {
+          const cleaned = line.trim();
+          const itemMatch = cleaned.match(/^(?:\d+[.)]|[-*•])\s+(.+)$/);
+          if (itemMatch && itemMatch[1]) {
+            const suggestionText = itemMatch[1].replace(/\*\*/g, '').replace(/`/g, '').trim();
+            if (suggestionText.length >= 6) {
+              suggestions.push(suggestionText);
+            }
+          }
+        });
+
+        return { mainBody, suggestions };
+      }
+
+      /**
+       * Clean Markdown renderer for Gemini cards (headings, numbered items, bullets, bold, inline code).
+       */
+      function formatRichMarkdown(text) {
+        if (!text) return '';
+        const lines = text.split(/\r?\n/);
+        const htmlParts = [];
+        let inUl = false;
+        let inOl = false;
+
+        const closeLists = () => {
+          if (inUl) { htmlParts.push('</ul>'); inUl = false; }
+          if (inOl) { htmlParts.push('</ol>'); inOl = false; }
+        };
+
+        const inlineFormat = (s) => escapeHtml(s)
           .replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-slate-900">$1</strong>')
-          .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-xs font-mono">$1</code>')
-          .replace(/\n/g, '<br>');
+          .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded-md bg-slate-100 text-blue-700 text-xs font-mono">$1</code>');
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line) {
+            closeLists();
+            continue;
+          }
+
+          const hMatch = line.match(/^#{1,4}\s+(.+)$/);
+          if (hMatch) {
+            closeLists();
+            htmlParts.push(`<h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mt-3.5 mb-1.5">${inlineFormat(hMatch[1])}</h4>`);
+            continue;
+          }
+
+          const olMatch = line.match(/^(\d+)[.)]\s+(.+)$/);
+          if (olMatch) {
+            if (inUl) { htmlParts.push('</ul>'); inUl = false; }
+            if (!inOl) { htmlParts.push('<ol class="space-y-1.5 my-2">'); inOl = true; }
+            htmlParts.push(`
+              <li class="flex items-start gap-2.5 bg-slate-50/90 border border-slate-200/70 rounded-xl px-3 py-2 text-sm text-slate-800">
+                <span class="w-5 h-5 rounded-full bg-blue-100 text-blue-700 text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5">${olMatch[1]}</span>
+                <span class="leading-relaxed">${inlineFormat(olMatch[2])}</span>
+              </li>
+            `);
+            continue;
+          }
+
+          const ulMatch = line.match(/^[-*•]\s+(.+)$/);
+          if (ulMatch) {
+            if (inOl) { htmlParts.push('</ol>'); inOl = false; }
+            if (!inUl) { htmlParts.push('<ul class="space-y-1.5 my-2 pl-1">'); inUl = true; }
+            htmlParts.push(`
+              <li class="flex items-start gap-2 text-sm text-slate-800 leading-relaxed">
+                <span class="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0 mt-2"></span>
+                <span>${inlineFormat(ulMatch[1])}</span>
+              </li>
+            `);
+            continue;
+          }
+
+          closeLists();
+          htmlParts.push(`<p class="text-sm text-slate-800 leading-relaxed mb-2 last:mb-0">${inlineFormat(line)}</p>`);
+        }
+
+        closeLists();
+        return htmlParts.join('');
       }
 
       function scrollToBottom() {
         chatScrollArea.scrollTop = chatScrollArea.scrollHeight;
+      }
+
+      /* ==================== SIDEBAR COLLAPSE / EXPAND ==================== */
+      function isDesktop() {
+        return window.innerWidth >= 768;
+      }
+
+      function applySidebarState() {
+        if (isDesktop()) {
+          sidebarBackdrop.classList.add('hidden');
+          sidebar.classList.remove('-translate-x-full');
+          if (state.sidebarCollapsed) {
+            sidebar.classList.add('desktop-collapsed');
+          } else {
+            sidebar.classList.remove('desktop-collapsed');
+          }
+        } else {
+          sidebar.classList.remove('desktop-collapsed');
+          if (state.sidebarCollapsed) {
+            sidebar.classList.add('-translate-x-full');
+            sidebarBackdrop.classList.add('hidden');
+          } else {
+            sidebar.classList.remove('-translate-x-full');
+            sidebarBackdrop.classList.remove('hidden');
+          }
+        }
+      }
+
+      function toggleSidebar() {
+        state.sidebarCollapsed = !state.sidebarCollapsed;
+        applySidebarState();
       }
 
       function updateSessionUi() {
@@ -513,25 +740,21 @@
         sidebarUserCode.textContent = state.userCode || 'Not set';
         sidebarSessionId.textContent = state.sessionId ? state.sessionId.slice(0, 12) + '...' : '—';
         welcomeUserName.textContent = state.userCode ? state.userCode.split('@')[0] : 'Insurance Assistant';
+        inputApiUrl.value = state.apiUrl || '/insurance-ai/v1/stream-ask';
+
+        urlConfigBadge.textContent = state.urlSource === 'url.html' ? 'url.html ✓' : state.urlSource;
+        urlConfigBadge.className = state.urlSource === 'url.html'
+          ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700'
+          : 'text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
 
         if (state.demoMode) {
           modeToggleBtn.textContent = 'Demo Mode';
           modeToggleBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200 transition cursor-pointer';
-          modeHintText.textContent = 'Simulating your exact SSE JSON chunks locally for UI testing.';
+          modeHintText.textContent = 'Simulating live SSE streaming & clickable Next Step cards.';
         } else {
           modeToggleBtn.textContent = 'Live API';
           modeToggleBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 hover:bg-emerald-200 transition cursor-pointer';
-          modeHintText.textContent = 'Streaming SSE from ' + state.apiUrl;
-        }
-      }
-
-      function toggleSidebar(open) {
-        if (open) {
-          sidebar.classList.remove('-translate-x-full');
-          sidebarBackdrop.classList.remove('hidden');
-        } else {
-          sidebar.classList.add('-translate-x-full');
-          sidebarBackdrop.classList.add('hidden');
+          modeHintText.textContent = state.apiUrl;
         }
       }
 
@@ -545,43 +768,93 @@
         welcomeState.classList.add('hidden');
         messagesContainer.innerHTML = '';
 
-        state.messages.forEach((msg) => {
+        state.messages.forEach((msg, idx) => {
+          const isLatestAssistant = msg.role === 'assistant' && idx === state.messages.length - 1;
           const wrapper = document.createElement('div');
           wrapper.dataset.msgId = msg.id;
+          wrapper.className = 'fade-slide-in';
 
           if (msg.role === 'user') {
-            wrapper.className = 'flex justify-end';
+            wrapper.classList.add('flex', 'justify-end');
             wrapper.innerHTML = `
-              <div class="max-w-[85%] sm:max-w-[75%] rounded-3xl rounded-tr-md bg-[#e9eef6] text-slate-900 px-4 py-3 text-sm leading-relaxed">
-                ${formatMessageHtml(msg.content)}
+              <div class="max-w-[85%] sm:max-w-[75%] rounded-3xl rounded-tr-md bg-[#e9eef6] text-slate-900 px-4 py-3 text-sm leading-relaxed shadow-2xs">
+                ${escapeHtml(msg.content).replace(/\n/g, '<br>')}
               </div>
             `;
           } else {
-            wrapper.className = 'flex items-start gap-3';
-            const isWaiting = msg.waiting && !msg.content;
-            const bodyHtml = isWaiting
-              ? `
-                <div class="flex items-center gap-3 py-1.5">
-                  <div class="flex items-center gap-1.5">
-                    <span class="thinking-dot"></span>
-                    <span class="thinking-dot"></span>
-                    <span class="thinking-dot"></span>
+            wrapper.classList.add('flex', 'items-start', 'gap-3');
+            const isWaitingOnly = msg.waiting && !msg.content;
+
+            let cardContentHtml = '';
+            let suggestionsHtml = '';
+
+            if (isWaitingOnly) {
+              cardContentHtml = `
+                <div class="space-y-3 py-1">
+                  <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-1.5">
+                      <span class="thinking-dot"></span>
+                      <span class="thinking-dot"></span>
+                      <span class="thinking-dot"></span>
+                    </div>
+                    <span class="waiting-phrase text-xs font-medium text-slate-500">${escapeHtml(msg.waitingText || WAITING_PHRASES[0])}</span>
                   </div>
-                  <span class="waiting-phrase text-xs font-medium text-slate-500">${escapeHtml(msg.waitingText || WAITING_PHRASES[0])}</span>
+                  <div class="space-y-2 max-w-md">
+                    <div class="shimmer-bar w-5/6"></div>
+                    <div class="shimmer-bar w-2/3"></div>
+                  </div>
                 </div>
-              `
-              : `<div class="text-sm text-slate-800 leading-relaxed">${formatMessageHtml(msg.content)}</div>`;
+              `;
+            } else {
+              const { mainBody, suggestions } = parseResponseAndSuggestions(msg.content);
+              const streamingCursor = msg.waiting ? '<span class="stream-cursor"></span>' : '';
+
+              cardContentHtml = `
+                <div class="prose-content">
+                  ${formatRichMarkdown(mainBody || msg.content)}${streamingCursor}
+                </div>
+              `;
+
+              // Render clickable Suggested Next Step cards when streaming completes (or parsed cleanly)
+              if (!msg.waiting && suggestions.length > 0) {
+                const buttons = suggestions.map((s, sIdx) => `
+                  <button type="button" data-suggestion="${escapeHtml(s)}"
+                    class="suggestion-card group w-full text-left flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-blue-50/70 to-indigo-50/50 hover:from-blue-100/80 hover:to-indigo-100/70 border border-blue-200/70 hover:border-blue-400 transition cursor-pointer ${state.isStreaming ? 'opacity-50 pointer-events-none' : ''}">
+                    <span class="flex items-start gap-2.5 min-w-0">
+                      <span class="w-5 h-5 rounded-full bg-white text-blue-600 border border-blue-200 text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">${sIdx + 1}</span>
+                      <span class="text-xs font-medium text-slate-700 group-hover:text-slate-900 leading-snug">${escapeHtml(s)}</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 shrink-0">
+                      <span class="hidden sm:inline">Ask</span>
+                      <i data-lucide="send-horizontal" class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5"></i>
+                    </span>
+                  </button>
+                `).join('');
+
+                suggestionsHtml = `
+                  <div class="mt-3 pt-3 border-t border-slate-100 space-y-2 no-print fade-slide-in">
+                    <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-blue-700">
+                      <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                      <span>Suggested Next Steps</span>
+                    </div>
+                    <div class="space-y-2">
+                      ${buttons}
+                    </div>
+                  </div>
+                `;
+              }
+            }
 
             const tokenBadge = msg.totalTokens
               ? `<span class="text-[11px] text-slate-400">· ${msg.totalTokens.toLocaleString()} tokens</span>`
               : '';
 
-            const modelLabel = msg.model ? escapeHtml(msg.model) : (msg.waiting ? 'connecting...' : 'gemini');
+            const modelLabel = msg.model ? escapeHtml(msg.model) : (msg.waiting ? 'streaming...' : 'gemini');
 
             const actionsBar = !msg.waiting
               ? `
-                <div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 no-print">
-                  <span class="inline-flex items-center gap-1 font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                <div class="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-slate-500 px-1 no-print">
+                  <span class="inline-flex items-center gap-1 font-medium text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
                     <i data-lucide="cpu" class="w-3 h-3 text-blue-600"></i>
                     ${modelLabel}
                   </span>
@@ -606,11 +879,14 @@
               : '';
 
             wrapper.innerHTML = `
-              <div class="w-7 h-7 rounded-full gemini-sparkle flex items-center justify-center text-white shrink-0 mt-0.5 shadow-xs">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <div class="w-8 h-8 rounded-full gemini-sparkle flex items-center justify-center text-white shrink-0 mt-1 shadow-xs ${msg.waiting ? 'animate-pulse' : ''}">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
               </div>
               <div class="flex-1 min-w-0">
-                ${bodyHtml}
+                <div class="rounded-3xl rounded-tl-md bg-white border ${isLatestAssistant ? 'border-slate-200/90 shadow-xs' : 'border-slate-200/70'} px-5 py-4">
+                  ${cardContentHtml}
+                  ${suggestionsHtml}
+                </div>
                 ${actionsBar}
               </div>
             `;
@@ -638,10 +914,8 @@
           phraseIdx = (phraseIdx + 1) % WAITING_PHRASES.length;
           assistantMsg.waitingText = WAITING_PHRASES[phraseIdx];
           const phraseEl = messagesContainer.querySelector(`[data-msg-id="${assistantMsg.id}"] .waiting-phrase`);
-          if (phraseEl) {
-            phraseEl.textContent = assistantMsg.waitingText;
-          }
-        }, 1800);
+          if (phraseEl) phraseEl.textContent = assistantMsg.waitingText;
+        }, 1700);
       }
 
       function stopWaitingAnimation() {
@@ -649,7 +923,7 @@
         state.waitingTimerId = null;
       }
 
-      /* ==================== SSE STREAMING INTEGRATION ==================== */
+      /* ==================== SSE STREAMING (ASK API ONLY) ==================== */
       async function sendPrompt(promptText) {
         const cleanPrompt = promptText.trim();
         if (!cleanPrompt || state.isStreaming) return;
@@ -662,7 +936,6 @@
         state.isStreaming = true;
         sendBtn.disabled = true;
 
-        // 1. Add user message
         state.messages.push({
           id: generateUuid(),
           role: 'user',
@@ -670,7 +943,6 @@
           timestamp: new Date().toISOString()
         });
 
-        // 2. Add assistant placeholder with waiting dots
         const assistantMsg = {
           id: generateUuid(),
           role: 'assistant',
@@ -692,17 +964,17 @@
           if (state.demoMode) {
             await streamDemoResponse(cleanPrompt, assistantMsg);
           } else {
-            await streamLiveSse(cleanPrompt, assistantMsg);
+            await streamLiveAskApi(cleanPrompt, assistantMsg);
           }
         } catch (err) {
           stopWaitingAnimation();
           assistantMsg.waiting = false;
           if (!assistantMsg.content) {
             assistantMsg.content =
-              'Unable to reach ' + state.apiUrl + '. Make sure your Spring Boot server is running with CORS enabled, or switch to Demo Mode in the sidebar to test the UI.';
+              'Unable to reach the Ask API (`' + state.apiUrl + '`). Ensure the backend is running or switch to **Demo Mode** in the sidebar to preview clickable suggestion cards.';
           }
           assistantMsg.model = assistantMsg.model || 'connection-error';
-          showToast('API connection failed — check server or try Demo Mode');
+          showToast('Connection failed — try Demo Mode to test UI');
         } finally {
           stopWaitingAnimation();
           assistantMsg.waiting = false;
@@ -713,7 +985,25 @@
         }
       }
 
-      async function streamLiveSse(cleanPrompt, assistantMsg) {
+      async function streamLiveAskApi(cleanPrompt, assistantMsg) {
+        const endpoint = (window.AppConfig && window.AppConfig.ENDPOINTS && window.AppConfig.ENDPOINTS.CHATBOT_ASK)
+          ? window.AppConfig.ENDPOINTS.CHATBOT_ASK
+          : state.apiUrl;
+
+        const baseHeaders = (window.AppConfig && typeof window.AppConfig.getHeaders === 'function')
+          ? window.AppConfig.getHeaders()
+          : { 'Content-Type': 'application/json' };
+
+        const headers = {
+          ...baseHeaders,
+          'Accept': 'text/event-stream',
+          'Content-Type': 'application/json',
+          'userCode': state.userCode,
+          'token': state.token,
+          'userLanguage': state.userLanguage,
+          'sourceSystem': state.sourceSystem
+        };
+
         const payload = {
           userCode: state.userCode,
           prompt: cleanPrompt,
@@ -722,26 +1012,14 @@
           customerNumber: state.customerNumber
         };
 
-        const response = await fetch(state.apiUrl, {
+        const response = await fetch(endpoint, {
           method: 'POST',
-          headers: {
-            'Accept': 'text/event-stream',
-            'Content-Type': 'application/json',
-            'userCode': state.userCode,
-            'token': state.token,
-            'userLanguage': state.userLanguage,
-            'sourceSystem': state.sourceSystem
-          },
+          headers,
           body: JSON.stringify(payload)
         });
 
-        if (!response.ok) {
-          throw new Error('HTTP ' + response.status);
-        }
-
-        if (!response.body) {
-          throw new Error('ReadableStream not supported');
-        }
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        if (!response.body) throw new Error('ReadableStream not supported');
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder('utf-8');
@@ -760,133 +1038,109 @@
             if (!line || !line.startsWith('data:')) continue;
             const jsonStr = line.slice(5).trim();
             if (!jsonStr || jsonStr === '[DONE]') continue;
-
-            try {
-              const chunkObj = JSON.parse(jsonStr);
-              applyStreamChunk(chunkObj, assistantMsg);
-            } catch (parseErr) {
-              // Ignore non-JSON heartbeat lines
-            }
-          }
-        }
-
-        // Flush any remaining buffered line
-        const tail = buffer.trim();
-        if (tail.startsWith('data:')) {
-          const jsonStr = tail.slice(5).trim();
-          if (jsonStr && jsonStr !== '[DONE]') {
             try {
               applyStreamChunk(JSON.parse(jsonStr), assistantMsg);
             } catch (e) {}
           }
         }
 
+        const tail = buffer.trim();
+        if (tail.startsWith('data:')) {
+          const jsonStr = tail.slice(5).trim();
+          if (jsonStr && jsonStr !== '[DONE]') {
+            try { applyStreamChunk(JSON.parse(jsonStr), assistantMsg); } catch (e) {}
+          }
+        }
+
         if (!assistantMsg.content) {
-          assistantMsg.content = 'No response text was returned by the server.';
+          assistantMsg.content = 'No response content returned by the server.';
         }
       }
 
       function applyStreamChunk(chunkObj, assistantMsg) {
-        // Reuse server-returned sessionId if present
         if (chunkObj.sessionId) {
           state.sessionId = chunkObj.sessionId;
           sidebarSessionId.textContent = state.sessionId.slice(0, 12) + '...';
         }
-        if (chunkObj.conversationId) {
-          state.conversationId = chunkObj.conversationId;
-        }
-        if (chunkObj.model) {
-          assistantMsg.model = chunkObj.model;
-        }
-        if (typeof chunkObj.totalTokens === 'number' && chunkObj.totalTokens > 0) {
-          assistantMsg.totalTokens = chunkObj.totalTokens;
-        }
-        if (typeof chunkObj.promptTokens === 'number' && chunkObj.promptTokens > 0) {
-          assistantMsg.promptTokens = chunkObj.promptTokens;
-        }
-        if (typeof chunkObj.completionTokens === 'number' && chunkObj.completionTokens > 0) {
-          assistantMsg.completionTokens = chunkObj.completionTokens;
-        }
-        if (chunkObj.timestamp) {
-          assistantMsg.timestamp = chunkObj.timestamp;
-        }
+        if (chunkObj.conversationId) state.conversationId = chunkObj.conversationId;
+        if (chunkObj.model) assistantMsg.model = chunkObj.model;
+        if (typeof chunkObj.totalTokens === 'number' && chunkObj.totalTokens > 0) assistantMsg.totalTokens = chunkObj.totalTokens;
+        if (typeof chunkObj.promptTokens === 'number' && chunkObj.promptTokens > 0) assistantMsg.promptTokens = chunkObj.promptTokens;
+        if (typeof chunkObj.completionTokens === 'number' && chunkObj.completionTokens > 0) assistantMsg.completionTokens = chunkObj.completionTokens;
+        if (chunkObj.timestamp) assistantMsg.timestamp = chunkObj.timestamp;
+
         if (chunkObj.content) {
-          if (assistantMsg.waiting) {
-            stopWaitingAnimation();
-          }
+          if (assistantMsg.waiting) stopWaitingAnimation();
           assistantMsg.content += chunkObj.content;
           renderMessages();
         }
       }
 
       async function streamDemoResponse(cleanPrompt, assistantMsg) {
-        // Simulate realistic thinking delay so waiting dots & messages are visible
-        await new Promise((r) => setTimeout(r, 1500));
-
+        await new Promise((r) => setTimeout(r, 1200));
         const lower = cleanPrompt.toLowerCase();
         let chunks;
-        if (lower.includes('email')) {
+
+        if (lower.includes('financial') || lower.includes('due date') || lower.includes('overdue')) {
           chunks = [
-            'Hello! ',
-            'Here is the registered email for customer **' + state.customerNumber + '**:\n\n',
-            '- **Primary Email:** `ychouri@parametrix.example.com`\n',
-            '- **Account Status:** Active'
+            'Here is the financial and payment status for your policies:\n\n',
+            '1. **PMIXP2610001** — Sum Assured: `₹10,00,000` | Paid: 4/24 installments | Status: **Up to date**\n',
+            '2. **PMIXP2610000** — Sum Assured: `₹5,00,000` | Next Due Date: `2026-12-15` | Late Fees: `₹0`\n\n',
+            '### Suggested Next Steps\n',
+            '1. Check if auto-debit is enabled on the default bank account for PMIXP2610001 and PMIXP2610000\n',
+            '2. Review recent UPI and card payment attempts for both policies\n',
+            '3. Check nominee allocation percentages across both policies'
           ];
-        } else if (lower.includes('policy') || lower.includes('maturity')) {
+        } else if (lower.includes('auto-debit') || lower.includes('bank')) {
           chunks = [
-            'Here is your policy summary for **' + state.customerNumber + '**:\n\n',
-            '- **Policy Number:** `POL-2026-8841`\n',
-            '- **Status:** Active\n',
-            '- **Maturity Date:** `2041-03-15`\n',
-            '- **Auto-Debit:** Enabled'
-          ];
-        } else if (lower.includes('payment') || lower.includes('overdue')) {
-          chunks = [
-            'I checked your payment records for **' + state.customerNumber + '**:\n\n',
-            '- **Overdue Installments:** 0\n',
-            '- **Late Fees:** ₹0.00\n',
-            '- **Last Payment:** Settled via UPI (no failures found).'
+            'I checked the auto-debit and default bank status for **PMIXP2610001** and **PMIXP2610000**:\n\n',
+            '- **Auto-Debit:** Enabled on both policies\n',
+            '- **Default Bank:** HDFC Bank (`XXXXXX4821`) — **Verified**\n\n',
+            '### Suggested Next Steps\n',
+            '1. Run a full policy health check across both policies\n',
+            '2. Check beneficiary KYC verification status for PMIXP2610001'
           ];
         } else {
           chunks = [
-            'Hello!',
-            ' I am your Insurance Agent AI. I can assist you with your policy, KYC, payment',
-            ', or account details.\n\nTo help you best, could you please clarify what you would like to know? For example, are you looking',
-            ' for information regarding a specific policy, your KYC status, or recent payment details?'
+            'Your primary email address on file is **yogesh.chouriwar@pmix.co.in**, with an alternate email registered as **gayatrichauriwar079@gmail.com**.\n\n',
+            'You currently have two active policies:\n\n',
+            '1. **PMIXP2610001 - Term Life 2 Year Monthly:** This is an active Term Life policy.\n',
+            '2. **PMIXP2610000 - Term Life 1 Year Monthly:** This is also an active Term Life policy.\n\n',
+            '### Suggested Next Steps\n',
+            '1. Pull the financial summary and premium due dates for PMIXP2610001 and PMIXP2610000\n',
+            '2. Check if auto-debit is enabled for both policies to avoid potential lapses\n',
+            '3. Run a full policy health check across KYC, bank verification, and payments'
           ];
         }
 
-        let completionCount = 0;
+        let comp = 0;
         for (const piece of chunks) {
-          completionCount += Math.max(2, Math.ceil(piece.length / 4));
+          comp += Math.max(4, Math.ceil(piece.length / 4));
           applyStreamChunk({
             sessionId: state.sessionId,
             conversationId: generateUuid(),
-            messageId: generateUuid(),
             model: 'gemini-3.1-flash-lite',
             content: piece,
             completed: false,
             timestamp: new Date().toISOString(),
-            promptTokens: 1745,
-            completionTokens: completionCount,
-            totalTokens: 1745 + completionCount
+            promptTokens: 1120,
+            completionTokens: comp,
+            totalTokens: 1120 + comp
           }, assistantMsg);
-          await new Promise((r) => setTimeout(r, 260));
+          await new Promise((r) => setTimeout(r, 220));
         }
       }
 
-      /* ==================== DOWNLOAD CHAT AS PDF ==================== */
+      /* ==================== DOWNLOAD PDF ==================== */
       function downloadChatAsPdf() {
         if (state.messages.length === 0) {
           showToast('Start a conversation before downloading PDF');
           return;
         }
-
         if (!window.jspdf || !window.jspdf.jsPDF) {
           window.print();
           return;
         }
-
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ unit: 'pt', format: 'a4' });
         const pageWidth = doc.internal.pageSize.getWidth();
@@ -895,7 +1149,6 @@
         const maxWidth = pageWidth - margin * 2;
         let y = 50;
 
-        // Header
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(16);
         doc.setTextColor(31, 41, 55);
@@ -905,48 +1158,27 @@
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(9);
         doc.setTextColor(100, 116, 139);
-        doc.text(
-          `Customer: ${state.customerNumber}   |   User: ${state.userCode}   |   Exported: ${new Date().toLocaleString()}`,
-          margin,
-          y
-        );
-        y += 12;
-        doc.text(`Session ID: ${state.sessionId}`, margin, y);
-        y += 16;
-
+        doc.text(`Customer: ${state.customerNumber}  |  User: ${state.userCode}  |  Exported: ${new Date().toLocaleString()}`, margin, y);
+        y += 14;
         doc.setDrawColor(226, 232, 240);
         doc.line(margin, y, pageWidth - margin, y);
-        y += 20;
+        y += 18;
 
-        // Messages
         state.messages.forEach((msg) => {
           const isUser = msg.role === 'user';
-          const roleLabel = isUser
-            ? 'You'
-            : `Insurance Agent AI (${msg.model || 'gemini'}${msg.totalTokens ? ' · ' + msg.totalTokens + ' tokens' : ''})`;
-
-          if (y > pageHeight - 80) {
-            doc.addPage();
-            y = 50;
-          }
-
+          if (y > pageHeight - 80) { doc.addPage(); y = 50; }
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(10);
           doc.setTextColor(isUser ? 37 : 79, isUser ? 99 : 70, isUser ? 235 : 229);
-          doc.text(roleLabel, margin, y);
+          doc.text(isUser ? 'You' : `Insurance Agent AI (${msg.model || 'gemini'})`, margin, y);
           y += 14;
 
           doc.setFont('helvetica', 'normal');
           doc.setFontSize(10);
           doc.setTextColor(31, 41, 55);
-          const cleanText = String(msg.content || '').replace(/\*\*/g, '').replace(/`/g, '');
-          const lines = doc.splitTextToSize(cleanText, maxWidth);
-
-          for (const line of lines) {
-            if (y > pageHeight - 50) {
-              doc.addPage();
-              y = 50;
-            }
+          const clean = String(msg.content || '').replace(/#{1,4}\s*/g, '').replace(/\*\*/g, '').replace(/`/g, '');
+          for (const line of doc.splitTextToSize(clean, maxWidth)) {
+            if (y > pageHeight - 50) { doc.addPage(); y = 50; }
             doc.text(line, margin, y);
             y += 14;
           }
@@ -963,14 +1195,10 @@
         inputCustomerNo.value = state.customerNumber || 'PMIXC261000';
         inputUserCode.value = state.userCode || 'ychouri@PMIX';
         inputToken.value = state.token || 'ewrwrer';
-        inputApiUrl.value = state.apiUrl || 'http://localhost:8099/insurance-ai/v1/stream-ask';
+        inputApiUrl.value = state.apiUrl || '/insurance-ai/v1/stream-ask';
         inputLanguage.value = state.userLanguage || 'en';
         setupError.classList.add('hidden');
-        if (allowCancel) {
-          cancelSetupBtn.classList.remove('hidden');
-        } else {
-          cancelSetupBtn.classList.add('hidden');
-        }
+        cancelSetupBtn.classList.toggle('hidden', !allowCancel);
         setupModal.classList.remove('hidden');
         setupModal.classList.add('flex');
       }
@@ -981,8 +1209,7 @@
       }
 
       function openShareModal(msg) {
-        const shareText = `Insurance Agent AI (${msg.model || 'gemini'})\nCustomer: ${state.customerNumber}\n\n${msg.content}`;
-        sharePreviewText.value = shareText;
+        sharePreviewText.value = `Insurance Agent AI (${msg.model || 'gemini'})\nCustomer: ${state.customerNumber}\n\n${msg.content}`;
         shareModal.classList.remove('hidden');
         shareModal.classList.add('flex');
       }
@@ -1011,7 +1238,6 @@
         const cust = inputCustomerNo.value.trim();
         const user = inputUserCode.value.trim();
         const tok = inputToken.value.trim();
-        const url = inputApiUrl.value.trim();
 
         if (!cust || !user || !tok) {
           setupError.textContent = 'Customer Number, User Code, and Auth Token are required.';
@@ -1022,19 +1248,23 @@
         state.customerNumber = cust;
         state.userCode = user;
         state.token = tok;
-        state.apiUrl = url || 'http://localhost:8099/insurance-ai/v1/stream-ask';
         state.userLanguage = inputLanguage.value || 'en';
-        state.initialized = true;
+
+        // Sync with sessionStorage so window.AppConfig.getHeaders() picks them up too
+        try {
+          sessionStorage.setItem('userCode', user);
+          sessionStorage.setItem('token', tok);
+        } catch (err) {}
 
         updateSessionUi();
         closeSetupModal();
-        showToast('Session configured for ' + cust);
+        showToast('Session ready for ' + cust);
         promptInput.focus();
       });
 
       cancelSetupBtn.addEventListener('click', closeSetupModal);
       editConfigBtn.addEventListener('click', () => {
-        toggleSidebar(false);
+        if (!isDesktop()) { state.sidebarCollapsed = true; applySidebarState(); }
         openSetupModal(true);
       });
 
@@ -1045,10 +1275,18 @@
         state.conversationId = generateNumericId();
         updateSessionUi();
         renderMessages();
-        toggleSidebar(false);
+        if (!isDesktop()) { state.sidebarCollapsed = true; applySidebarState(); }
         showToast('Started a new chat session');
         promptInput.focus();
       });
+
+      toggleSidebarBtn.addEventListener('click', toggleSidebar);
+      collapseSidebarInsideBtn.addEventListener('click', toggleSidebar);
+      sidebarBackdrop.addEventListener('click', () => {
+        state.sidebarCollapsed = true;
+        applySidebarState();
+      });
+      window.addEventListener('resize', applySidebarState);
 
       modeToggleBtn.addEventListener('click', () => {
         state.demoMode = !state.demoMode;
@@ -1057,10 +1295,6 @@
       });
 
       downloadPdfBtn.addEventListener('click', downloadChatAsPdf);
-
-      openSidebarBtn.addEventListener('click', () => toggleSidebar(true));
-      closeSidebarBtn.addEventListener('click', () => toggleSidebar(false));
-      sidebarBackdrop.addEventListener('click', () => toggleSidebar(false));
 
       chatForm.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -1089,50 +1323,53 @@
         });
       });
 
-      // Delegated click handler for per-message Copy / Share / Report buttons
+      // Delegated clicks for Suggested Next Step cards + Copy / Share / Report
       messagesContainer.addEventListener('click', (e) => {
-        const btn = e.target.closest('button[data-action]');
-        if (!btn) return;
-        const action = btn.getAttribute('data-action');
-        const id = btn.getAttribute('data-id');
+        const suggestionBtn = e.target.closest('button[data-suggestion]');
+        if (suggestionBtn) {
+          const nextPrompt = suggestionBtn.getAttribute('data-suggestion');
+          if (nextPrompt && !state.isStreaming) {
+            sendPrompt(nextPrompt);
+          }
+          return;
+        }
+
+        const actionBtn = e.target.closest('button[data-action]');
+        if (!actionBtn) return;
+        const action = actionBtn.getAttribute('data-action');
+        const id = actionBtn.getAttribute('data-id');
         const msg = state.messages.find((m) => m.id === id);
         if (!msg) return;
 
-        if (action === 'copy') {
-          copyText(msg.content);
-        } else if (action === 'share') {
-          openShareModal(msg);
-        } else if (action === 'report') {
-          openReportModal(msg.id);
-        }
+        if (action === 'copy') copyText(msg.content);
+        else if (action === 'share') openShareModal(msg);
+        else if (action === 'report') openReportModal(msg.id);
       });
 
       closeShareModal.addEventListener('click', closeShare);
-      copyShareBtn.addEventListener('click', () => {
-        copyText(sharePreviewText.value);
-        closeShare();
-      });
-
+      copyShareBtn.addEventListener('click', () => { copyText(sharePreviewText.value); closeShare(); });
       closeReportModal.addEventListener('click', closeReport);
       cancelReportBtn.addEventListener('click', closeReport);
       reportForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const msg = state.messages.find((m) => m.id === state.activeReportMessageId);
-        if (msg) {
-          msg.reported = true;
-          renderMessages();
-        }
+        if (msg) { msg.reported = true; renderMessages(); }
         closeReport();
-        showToast('Report logged: ' + reportReason.value);
+        showToast('Report submitted: ' + reportReason.value);
       });
 
       /* ==================== INIT ==================== */
-      updateSessionUi();
-      renderMessages();
-      if (window.lucide) {
-        window.lucide.createIcons();
+      async function init() {
+        state.sidebarCollapsed = !isDesktop();
+        applySidebarState();
+        await loadApiConfigFromUrlHtml();
+        updateSessionUi();
+        renderMessages();
+        if (window.lucide) window.lucide.createIcons();
+        openSetupModal(false);
       }
-      openSetupModal(false);
+
+      init();
     })();
   </script>
 </body>

@@ -1,0 +1,43 @@
+<script>
+	(function () {
+
+		const BASE_URL = window.location.origin;
+//port is 8099
+		// --- Services Define Karein (Standardized with leading slash) ---
+		const SERVICES = {
+			AGENT: "/insurance-ai",
+		};
+
+		// --- Global Configuration Object ---
+		window.AppConfig = {
+			BASE_URL: BASE_URL,
+			SERVICES: SERVICES,
+
+			ENDPOINTS: {
+				// 📄 PDF GENERATION
+				PDF_GENERATE: `${BASE_URL}${SERVICES.AGENT}/pdf`,
+				// 🤖 AI CHATBOT
+				CHATBOT_ASK: `${BASE_URL}${SERVICES.AGENT}/v1/stream-ask`,
+				// Client APIs
+				CLIENT_INFO: `${BASE_URL}${SERVICES.AGENT}/client/getActiveClients`,
+			},
+
+			// --- Helper Functions ---
+			getHeaders: function () {
+				return {
+					'Content-Type': 'application/json',
+					'userCode': sessionStorage.getItem('userCode'),
+					'token': sessionStorage.getItem('token')
+				};
+			},
+			getMultipartHeaders: function () {
+				return {
+					'userCode': sessionStorage.getItem('userCode'),
+					'token': sessionStorage.getItem('token')
+				};
+			}
+		};
+
+		console.log("✅ Universal AppConfig Loaded (with Loan Domain & 63 Loan APIs):", window.AppConfig.BASE_URL);
+	})();
+</script>

@@ -70,9 +70,12 @@ public class AgentOrchestrationServiceImpl implements IAgentOrchestrationService
 			String lastUserMsg = newSession ? null : redisChatMemeory.getLastUserMessage(customerNumber);
 			ToolDomain lastDomain = newSession ? null : redisChatMemeory.getLastDomain(customerNumber);
 
+			String lastAssistantMsg = newSession ? null : redisChatMemeory.getLastAssistantMessage(customerNumber);
+			Set<ToolDomain> detectedDomains = intentRouter.detectDomains(userPrompt, lastUserMsg, lastAssistantMsg, lastDomain);
+			
 			// STEP 2: Detect Intent (3-layer funnel) & auto-fetch ONLY matching
 			// AiAgentTools
-			Set<ToolDomain> detectedDomains = intentRouter.detectDomains(userPrompt, lastUserMsg, lastDomain);
+			//Set<ToolDomain> detectedDomains = intentRouter.detectDomains(userPrompt, lastUserMsg, lastDomain);
 			Object[] selectedTools = toolRegistry.getToolsFor(detectedDomains);
 			ToolDomain primaryDomain = detectedDomains.stream().findFirst().orElse(ToolDomain.GENERAL);
 

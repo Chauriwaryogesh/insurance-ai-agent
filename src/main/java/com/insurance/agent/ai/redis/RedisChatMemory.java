@@ -26,6 +26,7 @@ public class RedisChatMemory {
 
 	private static final String HISTORY_KEY_PREFIX = "agent:chat:history:";
 	private static final String LAST_DOMAIN_KEY_PREFIX = "agent:chat:last-domain:";
+	private static final String ACTIVE_SESSION_KEY_PREFIX = "agent:chat:active-session:";
 
 	private final StringRedisTemplate stringRedisTemplate;
 	private final ObjectMapper objectMapper;
@@ -53,7 +54,7 @@ public class RedisChatMemory {
 		}
 		String key = historyKey(customerNumber);
 		try {
-			int maxMessages = Math.max(50, maxTurns * 2);
+			int maxMessages = Math.max(2, maxTurns * 2);
 			List<String> rawEntries = stringRedisTemplate.opsForList().range(key, -maxMessages, -1);
 			if (rawEntries == null || rawEntries.isEmpty()) {
 				return Collections.emptyList();
@@ -80,11 +81,20 @@ public class RedisChatMemory {
 		}
 	}
 
-	/**
-	 * Returns the most recent user message stored in Redis (used as compact context
-	 * for IntentRouter).
-	 */
 	public String getLastUserMessage(String customerNumber) {
+		return getLastMessageByRole(customerNumber, "USER", 300);
+	}
+
+	/**
+	 * Returns the tail of the most recent assistant message (where Suggested Next
+	 * Steps live) so IntentRouter can resolve Turn-2 replies like "1", "option 2",
+	 * or "yes, check both".
+	 */
+	public String getLastAssistantMessage(String customerNumber) {
+		return getLastMessageByRole(customerNumber, "ASSISTANT", 450);
+	}
+
+	private String getLastMessageByRole(String customerNumber, String role, int maxTailChars) {
 		if (!hasText(customerNumber)) {
 			return null;
 		}
@@ -95,21 +105,22 @@ public class RedisChatMemory {
 			}
 			for (int i = recent.size() - 1; i >= 0; i--) {
 				ChatTurnEntry entry = objectMapper.readValue(recent.get(i), ChatTurnEntry.class);
-				if ("USER".equalsIgnoreCase(entry.role()) && hasText(entry.content())) {
-					return entry.content();
+				if (role.equalsIgnoreCase(entry.role()) && hasText(entry.content())) {
+					String content = entry.content().trim();
+					// Keep the tail for ASSISTANT because Suggested Next Steps are at the end
+					if ("ASSISTANT".equalsIgnoreCase(role) && content.length() > maxTailChars) {
+						return "..." + content.substring(content.length() - maxTailChars);
+					}
+					return truncate(content, maxTailChars);
 				}
 			}
 		} catch (Exception e) {
-			log.debug("[REDIS-MEMORY] Unable to read last user message for customer={}: {}", customerNumber,
+			log.debug("[REDIS-MEMORY] Unable to read last {} message for customer={}: {}", role, customerNumber,
 					e.getMessage());
 		}
 		return null;
 	}
 
-	/**
-	 * Returns the last non-general ToolDomain for this customer (used for short
-	 * follow-up queries).
-	 */
 	public ToolDomain getLastDomain(String customerNumber) {
 		if (!hasText(customerNumber)) {
 			return null;
@@ -122,10 +133,6 @@ public class RedisChatMemory {
 		}
 	}
 
-	/**
-	 * Saves a completed turn (userPrompt + assistantResponse) to Redis, trims to
-	 * the last `maxTurns` turns (2 * maxTurns entries), and refreshes TTL.
-	 */
 	public void saveTurn(String customerNumber, String userPrompt, String assistantResponse, ToolDomain primaryDomain) {
 		if (!hasText(customerNumber)) {
 			return;
@@ -157,6 +164,24 @@ public class RedisChatMemory {
 		}
 	}
 
+	public boolean syncSessionOrReset(String customerNumber, String sessionId) {
+		if (!hasText(customerNumber) || !hasText(sessionId)) {
+			return false;
+		}
+		String id = customerNumber.trim();
+		String activeKey = ACTIVE_SESSION_KEY_PREFIX + id;
+		String storedSessionId = stringRedisTemplate.opsForValue().get(activeKey);
+
+		if (!sessionId.equals(storedSessionId)) {
+			stringRedisTemplate.delete(List.of(historyKey(id), lastDomainKey(id)));
+			stringRedisTemplate.opsForValue().set(activeKey, sessionId, Duration.ofMinutes(ttlMinutes));
+			log.info("[REDIS-MEMORY] New session detected for customer={} ({} -> {}). Cleared old chat history.", id,
+					storedSessionId, sessionId);
+			return true;
+		}
+		return false;
+	}
+
 	private String toJson(ChatTurnEntry entry) throws JsonProcessingException {
 		return objectMapper.writeValueAsString(entry);
 	}
@@ -179,25 +204,4 @@ public class RedisChatMemory {
 	private boolean hasText(String value) {
 		return value != null && !value.trim().isEmpty();
 	}
-	
-	public boolean syncSessionOrReset(String customerNumber, String sessionId) {
-	    if (!hasText(customerNumber) || !hasText(sessionId)) return false;
-	    String id = customerNumber.trim();
-	    String activeKey = "agent:chat:active-session:" + id;
-	    String storedSessionId = stringRedisTemplate.opsForValue().get(activeKey);
-
-	    if (!sessionId.equals(storedSessionId)) {
-	        // Different session (UI reload or New Chat) -> clear ONLY this customer's AI chat keys
-	        stringRedisTemplate.delete(List.of(
-	            "agent:chat:history:" + id,
-	            "agent:chat:last-domain:" + id
-	        ));
-	        stringRedisTemplate.opsForValue().set(activeKey, sessionId, Duration.ofMinutes(ttlMinutes));
-	        log.info("[REDIS-MEMORY] New session detected for customer={} ({} -> {}). Cleared old chat history.",
-	                id, storedSessionId, sessionId);
-	        return true; // reset happened
-	    }
-	    return false; // same session -> reuse existing 5 turns
-	}
-
 }
