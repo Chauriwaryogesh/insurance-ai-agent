@@ -98,11 +98,11 @@ public class IntentRouter {
 		if (matched.contains(ToolDomain.PAYMENT_ATTEMPTS)
 				&& toolRegistry.getActiveDomains().contains(ToolDomain.POLICY_BANK)
 				&& (normalized.contains("why") || normalized.contains("reason"))
-				&& matched.size() < 3) {
+				&& matched.size() < 5) {
 			matched.add(ToolDomain.POLICY_BANK);
 		}
 
-		if (!matched.isEmpty() && matched.size() <= 3) {
+		if (!matched.isEmpty() && matched.size() <= 5) {
 			log.info("[INTENT-ROUTER] Layer=1 (Keyword) | domains={} | extraTokens=0", matched);
 			return matched;
 		}
@@ -134,7 +134,7 @@ public class IntentRouter {
 			ChatResponse response = classifierChatClient.prompt()
 					.system(dynamicClassifierSystemPrompt)
 					.user(input.toString())
-					.options(ChatOptions.builder().model(aiModel).temperature(0.0).maxTokens(25))
+					.options(ChatOptions.builder().model(aiModel).temperature(0.0).maxTokens(50))
 					.call()
 					.chatResponse();
 
@@ -170,7 +170,7 @@ public class IntentRouter {
 				.collect(Collectors.joining("\n"));
 
 		return """
-				Classify the user's insurance query (or their chosen option from PrevAssistant's Suggested Next Steps) into 1-2 labels from ONLY these active labels:
+				Classify the user's insurance query (or their chosen option from PrevAssistant's Suggested Next Steps) into all matching labels (up to 5) from ONLY these active labels:
 				%s
 				- GENERAL: Greetings or general insurance questions needing no live data
 				- CLARIFY: Too vague to pick any domain
