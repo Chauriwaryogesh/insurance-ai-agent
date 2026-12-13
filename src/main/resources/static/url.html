@@ -15,11 +15,11 @@
 
 			ENDPOINTS: {
 				// 📄 PDF GENERATION
-				PDF_GENERATE: `${BASE_URL}${SERVICES.AGENT}/pdf`,
+				PDF_GENERATE: `${BASE_URL}${SERVICES.AGENT}/v1/generate-pdf`,
 				// 🤖 AI CHATBOT
 				CHATBOT_ASK: `${BASE_URL}${SERVICES.AGENT}/v1/stream-ask`,
 				// Client APIs
-				CLIENT_INFO: `${BASE_URL}${SERVICES.AGENT}/client/getActiveClients`,
+				CLIENT_INFO: `${BASE_URL}${SERVICES.AGENT}/v1/getActiveClients`,
 			},
 
 			// --- Helper Functions ---

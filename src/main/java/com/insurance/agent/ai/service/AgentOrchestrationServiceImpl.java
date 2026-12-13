@@ -11,13 +11,15 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.insurance.agent.ai.annotation.TrackAIResponseTime;
 import com.insurance.agent.ai.dto.AgentRequest;
 import com.insurance.agent.ai.dto.AgentStreamResponse;
-import com.insurance.agent.ai.exception.BusinessException;
 import com.insurance.agent.ai.redis.RedisChatMemory;
 import com.insurance.agent.ai.routing.AiTokenAndValidationAdvisor;
 import com.insurance.agent.ai.routing.IntentRouter;
@@ -71,14 +73,30 @@ public class AgentOrchestrationServiceImpl implements IAgentOrchestrationService
 			ToolDomain lastDomain = newSession ? null : redisChatMemeory.getLastDomain(customerNumber);
 
 			String lastAssistantMsg = newSession ? null : redisChatMemeory.getLastAssistantMessage(customerNumber);
-			Set<ToolDomain> detectedDomains = intentRouter.detectDomains(userPrompt, lastUserMsg, lastAssistantMsg, lastDomain);
-			
+			Set<ToolDomain> detectedDomains = intentRouter.detectDomains(userPrompt, lastUserMsg, lastAssistantMsg,
+					lastDomain);
+
 			// STEP 2: Detect Intent (3-layer funnel) & auto-fetch ONLY matching
 			// AiAgentTools
-			//Set<ToolDomain> detectedDomains = intentRouter.detectDomains(userPrompt, lastUserMsg, lastDomain);
+			// Set<ToolDomain> detectedDomains = intentRouter.detectDomains(userPrompt,
+			// lastUserMsg, lastDomain);
 			Object[] selectedTools = toolRegistry.getToolsFor(detectedDomains);
+
+			// MCP tool call Register
+
+			ToolCallback[] mcpTools = toolRegistry.getMcpCallbacksFor(detectedDomains);
+			
 			ToolDomain primaryDomain = detectedDomains.stream().findFirst().orElse(ToolDomain.GENERAL);
 
+			try {
+				
+				if(log.isInfoEnabled())
+				log.info("MCP tools found for calling {}", new ObjectMapper().writeValueAsString(mcpTools));
+			} catch (JsonProcessingException e) {
+				// TODO Auto-generated catch block
+				e.printStackTrace();
+			}
+			
 			if (log.isInfoEnabled()) {
 				log.info(
 						"[AGENT-ORCHESTRATOR] Detected | session={} | domains={} | primaryDomain={} | exposedToolBeans={}",
@@ -104,9 +122,11 @@ public class AgentOrchestrationServiceImpl implements IAgentOrchestrationService
 					.options(ChatOptions.builder().model(aiModel).temperature(temperature));
 
 			if (selectedTools.length > 0) {
-
 				requestSpec = requestSpec.tools(selectedTools)
 						.toolContext(Map.of("token", token, "userCode", userCode));
+			}
+			if (selectedTools.length > 0) {
+				requestSpec = requestSpec.toolCallbacks(mcpTools);
 			}
 
 			// STEP 5: Stream response, accumulate text, and map each chunk to

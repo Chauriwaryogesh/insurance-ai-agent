@@ -53,11 +53,6 @@ public enum ToolDomain {
 					"late fee", "late days", "due date", "settlement", "transaction", "txn", "approved by", "cancelled",
 					"cancellation", "receipt")),
 
-	/*
-	 * ================= FUTURE PLUG-AND-PLAY MODULES (0 TOKENS UNTIL BEAN EXISTS)
-	 * =================
-	 */
-
 	CLAIM("Policy claim details, claim status, claim payout, and claim documents",
 			List.of("claim", "claims", "claim status", "claim number", "claim amount", "claim settlement")),
 

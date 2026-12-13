@@ -6,7 +6,6 @@
   <title>Insurance Agent AI</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -125,16 +124,10 @@
       opacity: 0;
     }
 
-    /* Custom scrollbars */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #dadce0; border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: #bdc1c6; }
-
-    @media print {
-      aside, header, footer, .no-print { display: none !important; }
-      main, #chatScrollArea { overflow: visible !important; height: auto !important; }
-    }
   </style>
 </head>
 <body class="h-screen w-screen overflow-hidden flex bg-[#fcfdff] text-[#1f1f1f]">
@@ -145,12 +138,12 @@
     <div class="min-w-[220px]">
       <!-- Brand + Collapse -->
       <div class="flex items-center justify-between mb-5">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-xl gemini-sparkle flex items-center justify-center text-white shadow-sm">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl gemini-sparkle flex items-center justify-center text-white shadow-sm shrink-0">
             <i data-lucide="sparkles" class="w-4 h-4"></i>
           </div>
-          <div>
-            <div class="text-sm font-semibold text-slate-800 leading-tight">Insurance AI</div>
+          <div class="min-w-0">
+            <div id="sidebarCompanyShort" class="text-sm font-semibold text-slate-800 leading-tight truncate">Insurance AI</div>
             <div class="text-[11px] text-slate-500">Agent Studio</div>
           </div>
         </div>
@@ -192,9 +185,9 @@
             <span id="sidebarSessionId" class="font-mono text-[11px] text-slate-600 truncate max-w-[120px]">—</span>
           </div>
           <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
-            <span class="text-slate-500">Config</span>
-            <span id="urlConfigBadge" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-              url.html
+            <span class="text-slate-500">Client API</span>
+            <span id="clientApiBadge" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+              Pending
             </span>
           </div>
         </div>
@@ -211,7 +204,7 @@
         </button>
       </div>
       <p id="modeHintText" class="text-[11px] text-slate-500 leading-snug break-all">
-        Endpoint resolved dynamically from url.html
+        3 APIs loaded dynamically from url.html
       </p>
     </div>
   </aside>
@@ -222,27 +215,38 @@
   <!-- ==================== MAIN WORKSPACE ==================== -->
   <div class="flex-1 flex flex-col min-w-0 h-full">
 
-    <!-- Top Header -->
-    <header class="h-14 border-b border-slate-100 px-4 md:px-6 flex items-center justify-between shrink-0 bg-white/95 backdrop-blur">
-      <div class="flex items-center gap-2.5 min-w-0">
+    <!-- Dynamic Client-Branded Top Header -->
+    <header class="h-16 border-b border-slate-200/80 px-4 md:px-6 flex items-center justify-between shrink-0 bg-white/95 backdrop-blur">
+      <div class="flex items-center gap-3 min-w-0">
         <button id="toggleSidebarBtn" type="button" title="Toggle sidebar"
-          class="p-2 -ml-1.5 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
+          class="p-2 -ml-1.5 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer shrink-0"
           aria-label="Toggle sidebar">
           <i data-lucide="panel-left" class="w-5 h-5"></i>
         </button>
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="text-base font-semibold text-slate-800 truncate">Insurance Agent AI</span>
-          <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700">
-            Read-Only Agent
-          </span>
+
+        <!-- Dynamic Client Logo (populated from CLIENT_INFO API) -->
+        <div id="headerLogoContainer" class="hidden items-center bg-slate-900 rounded-xl px-2.5 py-1 shadow-xs shrink-0">
+          <img id="headerClientLogo" src="" alt="Company Logo" class="h-7 w-auto" />
+        </div>
+
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="headerCompanyName" class="text-sm md:text-base font-semibold text-slate-800 truncate">Insurance Agent AI</span>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 shrink-0">
+              Read-Only AI
+            </span>
+          </div>
+          <div id="headerClientMeta" class="hidden lg:block text-[11px] text-slate-400 truncate">
+            AI Customer Support Assistant
+          </div>
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 shrink-0">
         <button id="downloadPdfBtn" type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
-          <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
-          <span>Download PDF</span>
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 transition cursor-pointer">
+          <i id="downloadPdfIcon" data-lucide="file-down" class="w-3.5 h-3.5"></i>
+          <span id="downloadPdfLabel">Download PDF</span>
         </button>
       </div>
     </header>
@@ -252,7 +256,7 @@
       <div class="max-w-3xl mx-auto">
 
         <!-- Welcome State -->
-        <section id="welcomeState" class="py-10 md:py-14 text-center space-y-6 fade-slide-in">
+        <section id="welcomeState" class="py-8 md:py-12 text-center space-y-6 fade-slide-in">
           <div class="w-12 h-12 mx-auto rounded-2xl gemini-sparkle flex items-center justify-center text-white shadow-md">
             <i data-lucide="sparkles" class="w-6 h-6"></i>
           </div>
@@ -312,8 +316,8 @@
       </div>
     </main>
 
-    <!-- Bottom Gemini Prompt Bar + 250-Char Limit Indicator -->
-    <footer class="px-4 md:px-6 pb-4 pt-2 bg-[#fcfdff] shrink-0">
+    <!-- Bottom Prompt Bar + 250-Char Limit + Dynamic Client Footer -->
+    <footer class="px-4 md:px-6 pt-2 pb-3 bg-[#fcfdff] border-t border-slate-100 shrink-0">
       <div class="max-w-3xl mx-auto">
         <form id="chatForm"
           class="flex items-end gap-2 bg-[#f0f4f9] rounded-3xl px-4 py-2.5 border border-slate-200/70 focus-within:border-blue-400 focus-within:bg-white focus-within:shadow-sm transition">
@@ -326,7 +330,7 @@
           </button>
         </form>
 
-        <!-- Character Limit Bar (Always visible under prompt box) -->
+        <!-- Character Limit Bar -->
         <div class="flex items-center justify-between px-3 mt-1.5 text-[11px]">
           <span id="charLimitError" class="text-rose-600 font-medium hidden flex items-center gap-1">
             <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
@@ -336,6 +340,16 @@
             Max 250 characters per prompt · Click any suggested step to continue
           </span>
           <span id="charCounter" class="text-slate-400 font-medium ml-auto shrink-0">0 / 250</span>
+        </div>
+
+        <!-- Dynamic Client Info Footer (populated from CLIENT_INFO API) -->
+        <div id="clientFooterBar"
+          class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+          <span id="footerCompanyName" class="font-medium text-slate-500">Insurance Agent AI</span>
+          <span id="footerAddress" class="hidden sm:inline"></span>
+          <a id="footerEmail" href="mailto:" class="hidden hover:text-blue-600 transition"></a>
+          <span id="footerPhone" class="hidden md:inline"></span>
+          <a id="footerWebsite" href="#" target="_blank" rel="noopener noreferrer" class="hidden hover:text-blue-600 transition"></a>
         </div>
       </div>
     </footer>
@@ -350,7 +364,7 @@
         </div>
         <div>
           <h2 class="text-base font-semibold text-slate-900">Start Insurance AI Session</h2>
-          <p class="text-xs text-slate-500">Enter customer details and auth headers. API URL is loaded from <code class="text-[11px]">url.html</code>.</p>
+          <p class="text-xs text-slate-500">All 3 APIs (Ask, PDF, Active Client) load automatically from <code class="text-[11px]">url.html</code>.</p>
         </div>
       </div>
 
@@ -373,21 +387,14 @@
             class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="sm:col-span-2">
-            <label for="inputApiUrl" class="block text-xs font-medium text-slate-700 mb-1">Ask API (from url.html)</label>
-            <input id="inputApiUrl" type="text" readonly
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-mono focus:outline-none" />
-          </div>
-          <div>
-            <label for="inputLanguage" class="block text-xs font-medium text-slate-700 mb-1">Language</label>
-            <select id="inputLanguage"
-              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="en" selected>English (en)</option>
-              <option value="hi">Hindi (hi)</option>
-              <option value="mr">Marathi (mr)</option>
-            </select>
-          </div>
+        <div>
+          <label for="inputLanguage" class="block text-xs font-medium text-slate-700 mb-1">Preferred Language</label>
+          <select id="inputLanguage"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="en" selected>English (en)</option>
+            <option value="hi">Hindi (hi)</option>
+            <option value="mr">Marathi (mr)</option>
+          </select>
         </div>
 
         <div id="setupError" class="hidden text-xs text-red-600 bg-red-50 px-3 py-2 rounded-xl"></div>
@@ -474,6 +481,26 @@
     (() => {
       /* ==================== CONFIG & STATE ==================== */
       const MAX_PROMPT_CHARS = 250; // Change to 500 anytime
+      const PDF_TEMPLATE_CODE = 'AI_CHAT_TRANSCRIPT';
+      const PDF_TEMPLATE_TYPE = 'PDF';
+      const PDF_TEMPLATE_STATUS = 'Active';
+
+      const DEMO_CLIENT_INFO = {
+        companyName: 'Parametrix Insurance Limited',
+        displayName: 'Parametrix Insurance Limited',
+        shortName: 'PARAMETRIX',
+        legalName: 'Parametrix Insurance Limited',
+        registrationNumber: 'REG-PARAMETRIX-001',
+        officeAddress: 'Parametrix Corporate Office, Nagpur',
+        city: 'Nagpur',
+        state: 'Maharashtra',
+        country: 'India',
+        postalCode: '440001',
+        primaryContactEmail: 'admin@parametrixinsurance.com',
+        primaryContactPhone: '+91-9000000001',
+        websiteUrl: 'https://parametrixinsurance.com',
+        logoUrl: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22280%22 height=%2280%22 viewBox=%220 0 280 80%22%3E%3Cdefs%3E%3ClinearGradient id=%22shield%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%2306B6D4%22/%3E%3Cstop offset=%221%22 stop-color=%22%232563EB%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d=%22M40 4 L73 15 V38 C73 58 58 72 40 77 C22 72 7 58 7 38 V15 Z%22 fill=%22url(%23shield)%22/%3E%3Cpath d=%22M25 27 Q40 16 55 27 L55 35 Q40 26 25 35Z%22 fill=%22white%22/%3E%3Cpath d=%22M30 34 H50 V55 H30Z%22 fill=%22white%22/%3E%3Cpath d=%22M40 34 V55%22 stroke=%22%232563EB%22 stroke-width=%222.5%22/%3E%3Ctext x=%2288%22 y=%2239%22 font-family=%22Arial,sans-serif%22 font-size=%2224%22 font-weight=%22700%22 fill=%22white%22%3EParametrix%3C/text%3E%3Ctext x=%2289%22 y=%2257%22 font-family=%22Arial,sans-serif%22 font-size=%2210%22 font-weight=%22500%22 letter-spacing=%221.8%22 fill=%22%23CFFAFE%22%3EINSURANCE LIMITED%3C/text%3E%3C/svg%3E'
+      };
 
       const state = {
         customerNumber: '',
@@ -481,13 +508,19 @@
         token: '',
         userLanguage: 'en',
         sourceSystem: 'WEB',
-        apiUrl: '', // Loaded dynamically from static url.html (window.AppConfig.ENDPOINTS.CHATBOT_ASK)
+        endpoints: {
+          ask: '',
+          pdf: '',
+          clientInfo: ''
+        },
         urlSource: 'loading',
+        activeClient: null,
         sessionId: generateUuid(),
         conversationId: generateNumericId(),
         demoMode: false,
         sidebarCollapsed: false,
         isStreaming: false,
+        isGeneratingPdf: false,
         messages: [],
         activeReportMessageId: null,
         waitingTimerId: null,
@@ -510,13 +543,26 @@
       const editConfigBtn = document.getElementById('editConfigBtn');
       const modeToggleBtn = document.getElementById('modeToggleBtn');
       const modeHintText = document.getElementById('modeHintText');
-      const urlConfigBadge = document.getElementById('urlConfigBadge');
+      const clientApiBadge = document.getElementById('clientApiBadge');
       const downloadPdfBtn = document.getElementById('downloadPdfBtn');
+      const downloadPdfLabel = document.getElementById('downloadPdfLabel');
 
+      const sidebarCompanyShort = document.getElementById('sidebarCompanyShort');
       const sidebarCustomerNo = document.getElementById('sidebarCustomerNo');
       const sidebarUserCode = document.getElementById('sidebarUserCode');
       const sidebarSessionId = document.getElementById('sidebarSessionId');
       const welcomeUserName = document.getElementById('welcomeUserName');
+
+      const headerLogoContainer = document.getElementById('headerLogoContainer');
+      const headerClientLogo = document.getElementById('headerClientLogo');
+      const headerCompanyName = document.getElementById('headerCompanyName');
+      const headerClientMeta = document.getElementById('headerClientMeta');
+
+      const footerCompanyName = document.getElementById('footerCompanyName');
+      const footerAddress = document.getElementById('footerAddress');
+      const footerEmail = document.getElementById('footerEmail');
+      const footerPhone = document.getElementById('footerPhone');
+      const footerWebsite = document.getElementById('footerWebsite');
 
       const chatScrollArea = document.getElementById('chatScrollArea');
       const welcomeState = document.getElementById('welcomeState');
@@ -534,7 +580,6 @@
       const inputCustomerNo = document.getElementById('inputCustomerNo');
       const inputUserCode = document.getElementById('inputUserCode');
       const inputToken = document.getElementById('inputToken');
-      const inputApiUrl = document.getElementById('inputApiUrl');
       const inputLanguage = document.getElementById('inputLanguage');
       const setupError = document.getElementById('setupError');
 
@@ -552,6 +597,219 @@
 
       const toastEl = document.getElementById('toast');
 
+      /* ==================== 1. LOAD ALL 3 ENDPOINTS FROM url.html ==================== */
+      async function loadApiConfigFromUrlHtml() {
+        const applyFromAppConfig = () => {
+          if (window.AppConfig && window.AppConfig.ENDPOINTS) {
+            const ep = window.AppConfig.ENDPOINTS;
+            state.endpoints.ask = ep.CHATBOT_ASK || '';
+            state.endpoints.pdf = ep.PDF_GENERATE || '';
+            state.endpoints.clientInfo = ep.CLIENT_INFO || '';
+            state.urlSource = 'url.html';
+            return true;
+          }
+          return false;
+        };
+
+        if (applyFromAppConfig()) return;
+
+        try {
+          const res = await fetch('url.html', { cache: 'no-store' });
+          if (res.ok) {
+            const htmlText = await res.text();
+            const match = htmlText.match(/<script[^>]*>([\s\S]*?)<\/script>/i);
+            if (match && match[1]) {
+              const sanitized = match[1].replace(/^\s*port\s+is\s+\d+\s*$/gim, '// $&');
+              new Function(sanitized)();
+              if (applyFromAppConfig()) return;
+            }
+          }
+        } catch (err) {
+          // Graceful fallback outside static server
+        }
+
+        const origin = window.location.origin && window.location.origin !== 'null' ? window.location.origin : '';
+        state.endpoints.ask = `${origin}/insurance-ai/v1/stream-ask`;
+        state.endpoints.pdf = `${origin}/insurance-ai/v1/generate-pdf`;
+        state.endpoints.clientInfo = `${origin}/insurance-ai/v1/getActiveClients`;
+        state.urlSource = origin ? 'origin' : 'demo-ready';
+      }
+
+      /* ==================== 2. ACTIVE CLIENT INFO API -> HEADER & FOOTER ==================== */
+      async function fetchActiveClientInfo() {
+        if (state.demoMode) {
+          applyClientBranding(DEMO_CLIENT_INFO, 'Demo');
+          return;
+        }
+
+        if (!state.endpoints.clientInfo || !state.userCode || !state.token) return;
+
+        try {
+          const baseHeaders = (window.AppConfig && typeof window.AppConfig.getHeaders === 'function')
+            ? window.AppConfig.getHeaders()
+            : { 'Content-Type': 'application/json' };
+
+          const res = await fetch(state.endpoints.clientInfo, {
+            method: 'GET',
+            headers: {
+              ...baseHeaders,
+              'Accept': 'application/json',
+              'userCode': state.userCode,
+              'token': state.token
+            }
+          });
+
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const json = await res.json();
+          const client = Array.isArray(json.data)
+            ? json.data[0]
+            : (json.data || (json.companyName ? json : null));
+
+          if (client) {
+            applyClientBranding(client, 'Loaded');
+          } else {
+            clientApiBadge.textContent = 'Empty';
+          }
+        } catch (err) {
+          clientApiBadge.textContent = 'Offline';
+          clientApiBadge.className = 'text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700';
+        }
+      }
+
+      function applyClientBranding(client, statusText) {
+        state.activeClient = client;
+        const displayName = client.displayName || client.companyName || 'Insurance Agent AI';
+        const shortName = client.shortName || displayName;
+
+        // Sidebar & Header branding
+        sidebarCompanyShort.textContent = shortName;
+        headerCompanyName.textContent = displayName;
+        document.title = displayName + ' — AI Assistant';
+
+        if (client.logoUrl) {
+          headerClientLogo.src = client.logoUrl;
+          headerClientLogo.alt = displayName;
+          headerLogoContainer.classList.remove('hidden');
+          headerLogoContainer.classList.add('sm:flex');
+        } else {
+          headerLogoContainer.classList.add('hidden');
+          headerLogoContainer.classList.remove('sm:flex');
+        }
+
+        const metaParts = [];
+        if (client.registrationNumber) metaParts.push('Reg: ' + client.registrationNumber);
+        if (client.city && client.state) metaParts.push(client.city + ', ' + client.state);
+        headerClientMeta.textContent = metaParts.join(' · ') || 'AI Customer Support Assistant';
+
+        // Footer branding
+        footerCompanyName.textContent = client.legalName || displayName;
+
+        const addrParts = [client.officeAddress || client.registeredAddress, client.state, client.postalCode].filter(Boolean);
+        if (addrParts.length > 0) {
+          footerAddress.textContent = '· ' + addrParts.join(', ');
+          footerAddress.classList.remove('hidden');
+        }
+
+        if (client.primaryContactEmail) {
+          footerEmail.textContent = '· ' + client.primaryContactEmail;
+          footerEmail.href = 'mailto:' + client.primaryContactEmail;
+          footerEmail.classList.remove('hidden');
+        }
+
+        if (client.primaryContactPhone) {
+          footerPhone.textContent = '· ' + client.primaryContactPhone;
+          footerPhone.classList.remove('hidden');
+        }
+
+        if (client.websiteUrl) {
+          footerWebsite.textContent = '· ' + client.websiteUrl.replace(/^https?:\/\//i, '');
+          footerWebsite.href = client.websiteUrl;
+          footerWebsite.classList.remove('hidden');
+        }
+
+        clientApiBadge.textContent = statusText + ' ✓';
+        clientApiBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+      }
+
+      /* ==================== 3. BACKEND PDF GENERATION API ==================== */
+      async function downloadChatAsPdf() {
+        if (state.messages.length === 0) {
+          showToast('Start a conversation before downloading PDF');
+          return;
+        }
+        if (state.isGeneratingPdf) return;
+
+        if (state.demoMode) {
+          showToast('Demo Mode: Switch to Live API to call /v1/generate-pdf');
+          return;
+        }
+
+        state.isGeneratingPdf = true;
+        downloadPdfBtn.disabled = true;
+        downloadPdfLabel.textContent = 'Generating...';
+
+        try {
+          const url = new URL(state.endpoints.pdf, window.location.origin);
+          url.searchParams.set('templateCode', PDF_TEMPLATE_CODE);
+          url.searchParams.set('templateType', PDF_TEMPLATE_TYPE);
+          url.searchParams.set('templateStatus', PDF_TEMPLATE_STATUS);
+
+          const baseHeaders = (window.AppConfig && typeof window.AppConfig.getHeaders === 'function')
+            ? window.AppConfig.getHeaders()
+            : { 'Content-Type': 'application/json' };
+
+          const payload = {
+            customerNumber: state.customerNumber,
+            sessionId: state.sessionId,
+            conversationId: state.conversationId,
+            exportedAt: new Date().toLocaleString(),
+            messages: state.messages
+              .filter((m) => !m.waiting && m.content)
+              .map((m) => ({
+                role: m.role,
+                content: m.content,
+                model: m.model || null,
+                totalTokens: m.totalTokens || 0,
+                timestamp: m.timestamp || new Date().toISOString()
+              }))
+          };
+
+          const res = await fetch(url.toString(), {
+            method: 'POST',
+            headers: {
+              ...baseHeaders,
+              'Content-Type': 'application/json',
+              'Accept': 'application/pdf',
+              'userCode': state.userCode,
+              'token': state.token,
+              'userLanguage': state.userLanguage,
+              'sourceSystem': state.sourceSystem
+            },
+            body: JSON.stringify(payload)
+          });
+
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+
+          const blob = await res.blob();
+          const downloadUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = downloadUrl;
+          a.download = `insurance-ai-chat-${state.customerNumber || 'session'}.pdf`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(downloadUrl);
+
+          showToast('PDF downloaded successfully');
+        } catch (err) {
+          showToast('PDF generation API failed: ' + err.message);
+        } finally {
+          state.isGeneratingPdf = false;
+          downloadPdfBtn.disabled = false;
+          downloadPdfLabel.textContent = 'Download PDF';
+        }
+      }
+
       /* ==================== CHARACTER LIMIT VALIDATOR ==================== */
       function updateCharLimitState() {
         const len = promptInput.value.length;
@@ -567,7 +825,6 @@
         charLimitError.classList.toggle('hidden', !overLimit);
         charLimitHint.classList.toggle('hidden', overLimit);
 
-        // Turn prompt bar red when over limit
         chatForm.classList.toggle('border-rose-500', overLimit);
         chatForm.classList.toggle('bg-rose-50/50', overLimit);
         chatForm.classList.toggle('ring-2', overLimit);
@@ -577,38 +834,6 @@
         chatForm.classList.toggle('focus-within:border-blue-400', !overLimit);
 
         sendBtn.disabled = state.isStreaming || overLimit || len === 0;
-      }
-
-      /* ==================== DYNAMIC URL.HTML LOADER (NO HARDCODED URLS) ==================== */
-      async function loadApiConfigFromUrlHtml() {
-        if (window.AppConfig && window.AppConfig.ENDPOINTS && window.AppConfig.ENDPOINTS.CHATBOT_ASK) {
-          state.apiUrl = window.AppConfig.ENDPOINTS.CHATBOT_ASK;
-          state.urlSource = 'url.html';
-          return;
-        }
-
-        try {
-          const res = await fetch('url.html', { cache: 'no-store' });
-          if (res.ok) {
-            const htmlText = await res.text();
-            const match = htmlText.match(/<script[^>]*>([\s\S]*?)<\/script>/i);
-            if (match && match[1]) {
-              const sanitizedScript = match[1].replace(/^\s*port\s+is\s+\d+\s*$/gim, '// $&');
-              new Function(sanitizedScript)();
-              if (window.AppConfig && window.AppConfig.ENDPOINTS && window.AppConfig.ENDPOINTS.CHATBOT_ASK) {
-                state.apiUrl = window.AppConfig.ENDPOINTS.CHATBOT_ASK;
-                state.urlSource = 'url.html';
-                return;
-              }
-            }
-          }
-        } catch (err) {
-          // Graceful fallback outside static server
-        }
-
-        const origin = window.location.origin && window.location.origin !== 'null' ? window.location.origin : '';
-        state.apiUrl = `${origin}/insurance-ai/v1/stream-ask`;
-        state.urlSource = origin ? 'origin-fallback' : 'demo-ready';
       }
 
       /* ==================== HELPERS ==================== */
@@ -631,7 +856,7 @@
         state.toastTimerId = setTimeout(() => {
           toastEl.classList.remove('opacity-100');
           toastEl.classList.add('opacity-0');
-        }, 2500);
+        }, 2600);
       }
 
       function copyText(text) {
@@ -667,40 +892,25 @@
           .replace(/'/g, '&#39;');
       }
 
-      /**
-       * Splits AI output into mainBody + clickable suggestions under "Suggested Next Steps".
-       */
       function parseResponseAndSuggestions(fullText) {
         if (!fullText) return { mainBody: '', suggestions: [] };
 
         const headingRegex = /(?:^|\n)\s*(?:#{1,4}\s*)?(?:\*\*\s*)?Suggested Next Steps(?:\s*\*\*)?:?\s*\n([\s\S]*)$/i;
         const match = fullText.match(headingRegex);
-        if (!match) {
-          return { mainBody: fullText.trim(), suggestions: [] };
-        }
+        if (!match) return { mainBody: fullText.trim(), suggestions: [] };
 
         const mainBody = fullText.slice(0, match.index).trim();
-        const rawBlock = match[1] || '';
         const suggestions = [];
-
-        rawBlock.split(/\r?\n/).forEach((line) => {
-          const cleaned = line.trim();
-          const itemMatch = cleaned.match(/^(?:\d+[.)]|[-*•])\s+(.+)$/);
+        (match[1] || '').split(/\r?\n/).forEach((line) => {
+          const itemMatch = line.trim().match(/^(?:\d+[.)]|[-*•])\s+(.+)$/);
           if (itemMatch && itemMatch[1]) {
-            const suggestionText = itemMatch[1].replace(/\*\*/g, '').replace(/`/g, '').trim();
-            if (suggestionText.length >= 6) {
-              suggestions.push(suggestionText);
-            }
+            const clean = itemMatch[1].replace(/\*\*/g, '').replace(/`/g, '').trim();
+            if (clean.length >= 6) suggestions.push(clean);
           }
         });
-
         return { mainBody, suggestions };
       }
 
-      /**
-       * Rich Markdown renderer: headings, Markdown tables, numbered cards, bullets,
-       * Customer Portal discrepancy callouts, bold text, and inline code badges.
-       */
       function formatRichMarkdown(text) {
         if (!text) return '';
         const lines = text.split(/\r?\n/);
@@ -719,20 +929,13 @@
           .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-mono">$1</code>');
 
         while (i < lines.length) {
-          const rawLine = lines[i];
-          const line = rawLine.trim();
+          const line = lines[i].trim();
+          if (!line || line === '---' || line === '***') { closeLists(); i++; continue; }
 
-          if (!line || line === '---' || line === '***') {
-            closeLists();
-            i++;
-            continue;
-          }
-
-          // Markdown Table detection
           if (line.startsWith('|') && i + 1 < lines.length && lines[i + 1].trim().match(/^\|[\s:-]+\|/)) {
             closeLists();
             const headerCells = line.split('|').slice(1, -1).map((c) => c.trim());
-            i += 2; // Skip header + separator
+            i += 2;
             const bodyRows = [];
             while (i < lines.length && lines[i].trim().startsWith('|')) {
               bodyRows.push(lines[i].trim().split('|').slice(1, -1).map((c) => c.trim()));
@@ -742,71 +945,39 @@
             const trHtml = bodyRows.map((row) =>
               `<tr class="border-b border-slate-100 last:border-0 hover:bg-slate-50/70 transition">${row.map((c) => `<td class="px-3 py-2 text-xs text-slate-800">${inlineFormat(c)}</td>`).join('')}</tr>`
             ).join('');
-            htmlParts.push(`
-              <div class="my-3 overflow-x-auto rounded-2xl border border-slate-200/90">
-                <table class="w-full border-collapse">
-                  <thead><tr>${thHtml}</tr></thead>
-                  <tbody>${trHtml}</tbody>
-                </table>
-              </div>
-            `);
+            htmlParts.push(`<div class="my-3 overflow-x-auto rounded-2xl border border-slate-200/90"><table class="w-full border-collapse"><thead><tr>${thHtml}</tr></thead><tbody>${trHtml}</tbody></table></div>`);
             continue;
           }
 
-          // Headings
           const hMatch = line.match(/^#{1,4}\s+(?:\*\*)?(.+?)(?:\*\*)?$/);
           if (hMatch) {
             closeLists();
-            htmlParts.push(`
-              <div class="flex items-center gap-2 mt-4 mb-2 first:mt-0">
-                <span class="w-1.5 h-4 rounded-full gemini-sparkle"></span>
-                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">${inlineFormat(hMatch[1])}</h4>
-              </div>
-            `);
+            htmlParts.push(`<div class="flex items-center gap-2 mt-4 mb-2 first:mt-0"><span class="w-1.5 h-4 rounded-full gemini-sparkle"></span><h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">${inlineFormat(hMatch[1])}</h4></div>`);
             i++;
             continue;
           }
 
-          // Discrepancy / Customer Portal Callout Box
           if (/if you notice any discrepancy/i.test(line)) {
             closeLists();
-            htmlParts.push(`
-              <div class="my-3 flex items-start gap-2.5 rounded-2xl bg-amber-50/80 border border-amber-200/80 px-3.5 py-2.5 text-xs text-amber-900 leading-relaxed">
-                <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
-                <span>${inlineFormat(line)}</span>
-              </div>
-            `);
+            htmlParts.push(`<div class="my-3 flex items-start gap-2.5 rounded-2xl bg-amber-50/80 border border-amber-200/80 px-3.5 py-2.5 text-xs text-amber-900 leading-relaxed"><i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i><span>${inlineFormat(line)}</span></div>`);
             i++;
             continue;
           }
 
-          // Numbered items rendered as subtle mini-cards
           const olMatch = line.match(/^(?:\*\*)?(\d+)[.)]\s+(.+)$/);
           if (olMatch) {
             if (inUl) { htmlParts.push('</ul>'); inUl = false; }
             if (!inOl) { htmlParts.push('<ol class="space-y-2 my-2.5">'); inOl = true; }
-            const contentClean = olMatch[2].replace(/\*\*$/, '');
-            htmlParts.push(`
-              <li class="flex items-start gap-2.5 bg-slate-50/90 border border-slate-200/75 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800">
-                <span class="w-5 h-5 rounded-full bg-blue-100 text-blue-700 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${olMatch[1]}</span>
-                <span class="leading-relaxed">${inlineFormat(contentClean)}</span>
-              </li>
-            `);
+            htmlParts.push(`<li class="flex items-start gap-2.5 bg-slate-50/90 border border-slate-200/75 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800"><span class="w-5 h-5 rounded-full bg-blue-100 text-blue-700 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${olMatch[1]}</span><span class="leading-relaxed">${inlineFormat(olMatch[2].replace(/\*\*$/, ''))}</span></li>`);
             i++;
             continue;
           }
 
-          // Bullet items
           const ulMatch = line.match(/^[-*•]\s+(.+)$/);
           if (ulMatch) {
             if (inOl) { htmlParts.push('</ol>'); inOl = false; }
             if (!inUl) { htmlParts.push('<ul class="space-y-1.5 my-2 pl-1">'); inUl = true; }
-            htmlParts.push(`
-              <li class="flex items-start gap-2 text-sm text-slate-800 leading-relaxed">
-                <span class="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0 mt-2"></span>
-                <span>${inlineFormat(ulMatch[1])}</span>
-              </li>
-            `);
+            htmlParts.push(`<li class="flex items-start gap-2 text-sm text-slate-800 leading-relaxed"><span class="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0 mt-2"></span><span>${inlineFormat(ulMatch[1])}</span></li>`);
             i++;
             continue;
           }
@@ -824,10 +995,8 @@
         chatScrollArea.scrollTop = chatScrollArea.scrollHeight;
       }
 
-      /* ==================== SIDEBAR COLLAPSE / EXPAND ==================== */
-      function isDesktop() {
-        return window.innerWidth >= 768;
-      }
+      /* ==================== SIDEBAR ==================== */
+      function isDesktop() { return window.innerWidth >= 768; }
 
       function applySidebarState() {
         if (isDesktop()) {
@@ -851,21 +1020,15 @@
         sidebarUserCode.textContent = state.userCode || 'Not set';
         sidebarSessionId.textContent = state.sessionId ? state.sessionId.slice(0, 12) + '...' : '—';
         welcomeUserName.textContent = state.userCode ? state.userCode.split('@')[0] : 'Insurance Assistant';
-        inputApiUrl.value = state.apiUrl || '/insurance-ai/v1/stream-ask';
-
-        urlConfigBadge.textContent = state.urlSource === 'url.html' ? 'url.html ✓' : state.urlSource;
-        urlConfigBadge.className = state.urlSource === 'url.html'
-          ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700'
-          : 'text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
 
         if (state.demoMode) {
           modeToggleBtn.textContent = 'Demo Mode';
           modeToggleBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200 transition cursor-pointer';
-          modeHintText.textContent = 'Simulating live SSE streaming & clickable Next Step cards.';
+          modeHintText.textContent = 'Simulating Ask, Client Info & Suggestion cards locally.';
         } else {
           modeToggleBtn.textContent = 'Live API';
           modeToggleBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 hover:bg-emerald-200 transition cursor-pointer';
-          modeHintText.textContent = state.apiUrl;
+          modeHintText.textContent = '3 APIs active via ' + state.urlSource;
         }
       }
 
@@ -918,12 +1081,7 @@
             } else {
               const { mainBody, suggestions } = parseResponseAndSuggestions(msg.content);
               const streamingCursor = msg.waiting ? '<span class="stream-cursor"></span>' : '';
-
-              cardContentHtml = `
-                <div class="prose-content">
-                  ${formatRichMarkdown(mainBody || msg.content)}${streamingCursor}
-                </div>
-              `;
+              cardContentHtml = `<div class="prose-content">${formatRichMarkdown(mainBody || msg.content)}${streamingCursor}</div>`;
 
               if (!msg.waiting && suggestions.length > 0) {
                 const buttons = suggestions.map((s, sIdx) => `
@@ -941,7 +1099,7 @@
                 `).join('');
 
                 suggestionsHtml = `
-                  <div class="mt-4 pt-3.5 border-t border-slate-100 space-y-2.5 no-print fade-slide-in">
+                  <div class="mt-4 pt-3.5 border-t border-slate-100 space-y-2.5 fade-slide-in">
                     <div class="flex items-center justify-between">
                       <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700">
                         <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
@@ -949,42 +1107,31 @@
                       </div>
                       <span class="text-[10px] text-slate-400">Click to run</span>
                     </div>
-                    <div class="space-y-2">
-                      ${buttons}
-                    </div>
+                    <div class="space-y-2">${buttons}</div>
                   </div>
                 `;
               }
             }
 
-            const tokenBadge = msg.totalTokens
-              ? `<span class="text-[11px] text-slate-400">· ${msg.totalTokens.toLocaleString()} tokens</span>`
-              : '';
-
+            const tokenBadge = msg.totalTokens ? `<span class="text-[11px] text-slate-400">· ${msg.totalTokens.toLocaleString()} tokens</span>` : '';
             const modelLabel = msg.model ? escapeHtml(msg.model) : (msg.waiting ? 'streaming...' : 'gemini');
 
             const actionsBar = !msg.waiting
               ? `
-                <div class="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-slate-500 px-1 no-print">
+                <div class="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-slate-500 px-1">
                   <span class="inline-flex items-center gap-1 font-medium text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
                     <i data-lucide="cpu" class="w-3 h-3 text-blue-600"></i>
                     ${modelLabel}
                   </span>
                   ${tokenBadge}
-                  <button type="button" data-action="copy" data-id="${msg.id}"
-                    class="inline-flex items-center gap-1 hover:text-slate-900 transition cursor-pointer">
-                    <i data-lucide="copy" class="w-3 h-3"></i>
-                    <span>Copy</span>
+                  <button type="button" data-action="copy" data-id="${msg.id}" class="inline-flex items-center gap-1 hover:text-slate-900 transition cursor-pointer">
+                    <i data-lucide="copy" class="w-3 h-3"></i><span>Copy</span>
                   </button>
-                  <button type="button" data-action="share" data-id="${msg.id}"
-                    class="inline-flex items-center gap-1 hover:text-blue-700 transition cursor-pointer">
-                    <i data-lucide="share-2" class="w-3 h-3"></i>
-                    <span>Share</span>
+                  <button type="button" data-action="share" data-id="${msg.id}" class="inline-flex items-center gap-1 hover:text-blue-700 transition cursor-pointer">
+                    <i data-lucide="share-2" class="w-3 h-3"></i><span>Share</span>
                   </button>
-                  <button type="button" data-action="report" data-id="${msg.id}"
-                    class="inline-flex items-center gap-1 ${msg.reported ? 'text-rose-600 font-medium' : 'hover:text-rose-600'} transition cursor-pointer">
-                    <i data-lucide="flag" class="w-3 h-3"></i>
-                    <span>${msg.reported ? 'Reported' : 'Report'}</span>
+                  <button type="button" data-action="report" data-id="${msg.id}" class="inline-flex items-center gap-1 ${msg.reported ? 'text-rose-600 font-medium' : 'hover:text-rose-600'} transition cursor-pointer">
+                    <i data-lucide="flag" class="w-3 h-3"></i><span>${msg.reported ? 'Reported' : 'Report'}</span>
                   </button>
                 </div>
               `
@@ -1007,13 +1154,11 @@
           messagesContainer.appendChild(wrapper);
         });
 
-        if (window.lucide) {
-          window.lucide.createIcons();
-        }
+        if (window.lucide) window.lucide.createIcons();
         scrollToBottom();
       }
 
-      /* ==================== WAITING PHRASE ROTATOR ==================== */
+      /* ==================== WAITING PHRASES & SSE ASK API ==================== */
       function startWaitingAnimation(assistantMsg) {
         let phraseIdx = 0;
         assistantMsg.waitingText = WAITING_PHRASES[0];
@@ -1035,7 +1180,6 @@
         state.waitingTimerId = null;
       }
 
-      /* ==================== SSE STREAMING (ASK API ONLY) ==================== */
       async function sendPrompt(promptText) {
         const cleanPrompt = promptText.trim();
         if (!cleanPrompt || state.isStreaming) return;
@@ -1043,7 +1187,6 @@
           showToast(`Only ${MAX_PROMPT_CHARS} characters allowed`);
           return;
         }
-
         if (!state.customerNumber || !state.userCode || !state.token) {
           openSetupModal(false);
           return;
@@ -1052,12 +1195,7 @@
         state.isStreaming = true;
         updateCharLimitState();
 
-        state.messages.push({
-          id: generateUuid(),
-          role: 'user',
-          content: cleanPrompt,
-          timestamp: new Date().toISOString()
-        });
+        state.messages.push({ id: generateUuid(), role: 'user', content: cleanPrompt, timestamp: new Date().toISOString() });
 
         const assistantMsg = {
           id: generateUuid(),
@@ -1087,7 +1225,7 @@
           assistantMsg.waiting = false;
           if (!assistantMsg.content) {
             assistantMsg.content =
-              'Unable to reach the Ask API (`' + state.apiUrl + '`). Ensure the backend is running or switch to **Demo Mode** in the sidebar to preview enhanced response & suggestion cards.';
+              'Unable to reach the Ask API (`' + state.endpoints.ask + '`). Ensure the backend is running or switch to **Demo Mode** in the sidebar.';
           }
           assistantMsg.model = assistantMsg.model || 'connection-error';
           showToast('Connection failed — try Demo Mode to test UI');
@@ -1102,36 +1240,28 @@
       }
 
       async function streamLiveAskApi(cleanPrompt, assistantMsg) {
-        const endpoint = (window.AppConfig && window.AppConfig.ENDPOINTS && window.AppConfig.ENDPOINTS.CHATBOT_ASK)
-          ? window.AppConfig.ENDPOINTS.CHATBOT_ASK
-          : state.apiUrl;
-
         const baseHeaders = (window.AppConfig && typeof window.AppConfig.getHeaders === 'function')
           ? window.AppConfig.getHeaders()
           : { 'Content-Type': 'application/json' };
 
-        const headers = {
-          ...baseHeaders,
-          'Accept': 'text/event-stream',
-          'Content-Type': 'application/json',
-          'userCode': state.userCode,
-          'token': state.token,
-          'userLanguage': state.userLanguage,
-          'sourceSystem': state.sourceSystem
-        };
-
-        const payload = {
-          userCode: state.userCode,
-          prompt: cleanPrompt,
-          sessionId: state.sessionId,
-          conversationId: state.conversationId,
-          customerNumber: state.customerNumber
-        };
-
-        const response = await fetch(endpoint, {
+        const response = await fetch(state.endpoints.ask, {
           method: 'POST',
-          headers,
-          body: JSON.stringify(payload)
+          headers: {
+            ...baseHeaders,
+            'Accept': 'text/event-stream',
+            'Content-Type': 'application/json',
+            'userCode': state.userCode,
+            'token': state.token,
+            'userLanguage': state.userLanguage,
+            'sourceSystem': state.sourceSystem
+          },
+          body: JSON.stringify({
+            userCode: state.userCode,
+            prompt: cleanPrompt,
+            sessionId: state.sessionId,
+            conversationId: state.conversationId,
+            customerNumber: state.customerNumber
+          })
         });
 
         if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -1144,19 +1274,15 @@
         while (true) {
           const { value, done } = await reader.read();
           if (done) break;
-
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split(/\r?\n/);
           buffer = lines.pop() || '';
-
           for (const rawLine of lines) {
             const line = rawLine.trim();
             if (!line || !line.startsWith('data:')) continue;
             const jsonStr = line.slice(5).trim();
             if (!jsonStr || jsonStr === '[DONE]') continue;
-            try {
-              applyStreamChunk(JSON.parse(jsonStr), assistantMsg);
-            } catch (e) {}
+            try { applyStreamChunk(JSON.parse(jsonStr), assistantMsg); } catch (e) {}
           }
         }
 
@@ -1166,10 +1292,6 @@
           if (jsonStr && jsonStr !== '[DONE]') {
             try { applyStreamChunk(JSON.parse(jsonStr), assistantMsg); } catch (e) {}
           }
-        }
-
-        if (!assistantMsg.content) {
-          assistantMsg.content = 'No response content returned by the server.';
         }
       }
 
@@ -1184,7 +1306,6 @@
         if (typeof chunkObj.promptTokens === 'number' && chunkObj.promptTokens > 0) assistantMsg.promptTokens = chunkObj.promptTokens;
         if (typeof chunkObj.completionTokens === 'number' && chunkObj.completionTokens > 0) assistantMsg.completionTokens = chunkObj.completionTokens;
         if (chunkObj.timestamp) assistantMsg.timestamp = chunkObj.timestamp;
-
         if (chunkObj.content) {
           if (assistantMsg.waiting) stopWaitingAnimation();
           assistantMsg.content += chunkObj.content;
@@ -1193,39 +1314,20 @@
       }
 
       async function streamDemoResponse(cleanPrompt, assistantMsg) {
-        await new Promise((r) => setTimeout(r, 1100));
-        const lower = cleanPrompt.toLowerCase();
-        let chunks;
-
-        if (lower.includes('due date') || lower.includes('financial') || lower.includes('overdue')) {
-          chunks = [
-            '### Payment & Financial Summary\n\n',
-            '| Policy Number | Sum Assured | Next Due Date | Overdue / Late Fees |\n',
-            '| :--- | :--- | :--- | :--- |\n',
-            '| **PMIXP2610000** | ₹5,00,000 | `2026-12-15` | ₹0 (On Track) |\n',
-            '| **PMIXP2610001** | ₹10,00,000 | `2026-12-20` | ₹0 (On Track) |\n\n',
-            'If you notice any discrepancy, please log in to the Customer Portal and raise a complaint in the appropriate section; to update any details, please contact Customer Care / Admin through the Customer Portal.\n\n',
-            '### Suggested Next Steps\n',
-            '1. Check if auto-debit is enabled for PMIXP2610000 and PMIXP2610001\n',
-            '2. Verify bank KYC status for both policies\n',
-            '3. Review recent UPI and card payment attempts'
-          ];
-        } else {
-          chunks = [
-            'Your primary email address on file is **yogesh.chouriwar@pmix.co.in**, with an alternate email registered as **gayatrichauriwar079@gmail.com**.\n\n',
-            '### Active Policies & Beneficiaries\n\n',
-            '| Policy Number | Policy Name | Beneficiary | Allocation |\n',
-            '| :--- | :--- | :--- | :--- |\n',
-            '| **PMIXP2610000** | Term Life 1 Year Monthly | Gayatri Chauriwar (Daughter) | 100% |\n',
-            '| **PMIXP2610001** | Term Life 2 Year Monthly | Pankaj / Gangadhar Chouriwar | 50% / 50% |\n\n',
-            'If you notice any discrepancy, please log in to the Customer Portal and raise a complaint in the appropriate section; to update any details, please contact Customer Care / Admin through the Customer Portal.\n\n',
-            '### Suggested Next Steps\n',
-            '1. Check premium due dates for PMIXP2610000 and PMIXP2610001\n',
-            '2. Verify bank KYC status for both policies\n',
-            '3. Check if auto-debit is enabled for PMIXP2610000 and PMIXP2610001'
-          ];
-        }
-
+        await new Promise((r) => setTimeout(r, 1000));
+        const chunks = [
+          'Your primary email address on file is **yogesh.chouriwar@pmix.co.in**, with an alternate email registered as **gayatrichauriwar079@gmail.com**.\n\n',
+          '### Active Policies & Beneficiaries\n\n',
+          '| Policy Number | Policy Name | Beneficiary | Allocation |\n',
+          '| :--- | :--- | :--- | :--- |\n',
+          '| **PMIXP2610000** | Term Life 1 Year Monthly | Gayatri Chauriwar (Daughter) | 100% |\n',
+          '| **PMIXP2610001** | Term Life 2 Year Monthly | Pankaj / Gangadhar Chouriwar | 50% / 50% |\n\n',
+          'If you notice any discrepancy, please log in to the Customer Portal and raise a complaint in the appropriate section; to update any details, please contact Customer Care / Admin through the Customer Portal.\n\n',
+          '### Suggested Next Steps\n',
+          '1. Check premium due dates for PMIXP2610000 and PMIXP2610001\n',
+          '2. Verify bank KYC status for both policies\n',
+          '3. Check if auto-debit is enabled for PMIXP2610000 and PMIXP2610001'
+        ];
         let comp = 0;
         for (const piece of chunks) {
           comp += Math.max(4, Math.ceil(piece.length / 4));
@@ -1240,75 +1342,15 @@
             completionTokens: comp,
             totalTokens: 1120 + comp
           }, assistantMsg);
-          await new Promise((r) => setTimeout(r, 180));
+          await new Promise((r) => setTimeout(r, 170));
         }
       }
 
-      /* ==================== DOWNLOAD PDF ==================== */
-      function downloadChatAsPdf() {
-        if (state.messages.length === 0) {
-          showToast('Start a conversation before downloading PDF');
-          return;
-        }
-        if (!window.jspdf || !window.jspdf.jsPDF) {
-          window.print();
-          return;
-        }
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF({ unit: 'pt', format: 'a4' });
-        const pageWidth = doc.internal.pageSize.getWidth();
-        const pageHeight = doc.internal.pageSize.getHeight();
-        const margin = 44;
-        const maxWidth = pageWidth - margin * 2;
-        let y = 50;
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(16);
-        doc.setTextColor(31, 41, 55);
-        doc.text('Insurance Agent AI — Chat Transcript', margin, y);
-        y += 18;
-
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9);
-        doc.setTextColor(100, 116, 139);
-        doc.text(`Customer: ${state.customerNumber}  |  User: ${state.userCode}  |  Exported: ${new Date().toLocaleString()}`, margin, y);
-        y += 14;
-        doc.setDrawColor(226, 232, 240);
-        doc.line(margin, y, pageWidth - margin, y);
-        y += 18;
-
-        state.messages.forEach((msg) => {
-          const isUser = msg.role === 'user';
-          if (y > pageHeight - 80) { doc.addPage(); y = 50; }
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(10);
-          doc.setTextColor(isUser ? 37 : 79, isUser ? 99 : 70, isUser ? 235 : 229);
-          doc.text(isUser ? 'You' : `Insurance Agent AI (${msg.model || 'gemini'})`, margin, y);
-          y += 14;
-
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(10);
-          doc.setTextColor(31, 41, 55);
-          const clean = String(msg.content || '').replace(/#{1,4}\s*/g, '').replace(/\*\*/g, '').replace(/`/g, '');
-          for (const line of doc.splitTextToSize(clean, maxWidth)) {
-            if (y > pageHeight - 50) { doc.addPage(); y = 50; }
-            doc.text(line, margin, y);
-            y += 14;
-          }
-          y += 12;
-        });
-
-        const filename = `insurance-ai-chat-${state.customerNumber || 'session'}.pdf`;
-        doc.save(filename);
-        showToast('Downloaded ' + filename);
-      }
-
-      /* ==================== MODALS ==================== */
+      /* ==================== MODALS & LISTENERS ==================== */
       function openSetupModal(allowCancel) {
         inputCustomerNo.value = state.customerNumber || 'PMIXC261000';
         inputUserCode.value = state.userCode || 'ychouri@PMIX';
         inputToken.value = state.token || 'ewrwrer';
-        inputApiUrl.value = state.apiUrl || '/insurance-ai/v1/stream-ask';
         inputLanguage.value = state.userLanguage || 'en';
         setupError.classList.add('hidden');
         cancelSetupBtn.classList.toggle('hidden', !allowCancel);
@@ -1322,7 +1364,7 @@
       }
 
       function openShareModal(msg) {
-        sharePreviewText.value = `Insurance Agent AI (${msg.model || 'gemini'})\nCustomer: ${state.customerNumber}\n\n${msg.content}`;
+        sharePreviewText.value = `${headerCompanyName.textContent} (${msg.model || 'gemini'})\nCustomer: ${state.customerNumber}\n\n${msg.content}`;
         shareModal.classList.remove('hidden');
         shareModal.classList.add('flex');
       }
@@ -1345,8 +1387,7 @@
         reportModal.classList.remove('flex');
       }
 
-      /* ==================== EVENT LISTENERS ==================== */
-      setupForm.addEventListener('submit', (e) => {
+      setupForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const cust = inputCustomerNo.value.trim();
         const user = inputUserCode.value.trim();
@@ -1370,6 +1411,7 @@
 
         updateSessionUi();
         closeSetupModal();
+        await fetchActiveClientInfo();
         showToast('Session ready for ' + cust);
         promptInput.focus();
       });
@@ -1394,15 +1436,13 @@
 
       toggleSidebarBtn.addEventListener('click', toggleSidebar);
       collapseSidebarInsideBtn.addEventListener('click', toggleSidebar);
-      sidebarBackdrop.addEventListener('click', () => {
-        state.sidebarCollapsed = true;
-        applySidebarState();
-      });
+      sidebarBackdrop.addEventListener('click', () => { state.sidebarCollapsed = true; applySidebarState(); });
       window.addEventListener('resize', applySidebarState);
 
-      modeToggleBtn.addEventListener('click', () => {
+      modeToggleBtn.addEventListener('click', async () => {
         state.demoMode = !state.demoMode;
         updateSessionUi();
+        await fetchActiveClientInfo();
         showToast(state.demoMode ? 'Switched to Demo Mode' : 'Switched to Live API Mode');
       });
 
@@ -1445,19 +1485,14 @@
         const suggestionBtn = e.target.closest('button[data-suggestion]');
         if (suggestionBtn) {
           const nextPrompt = suggestionBtn.getAttribute('data-suggestion');
-          if (nextPrompt && !state.isStreaming) {
-            sendPrompt(nextPrompt);
-          }
+          if (nextPrompt && !state.isStreaming) sendPrompt(nextPrompt);
           return;
         }
-
         const actionBtn = e.target.closest('button[data-action]');
         if (!actionBtn) return;
         const action = actionBtn.getAttribute('data-action');
-        const id = actionBtn.getAttribute('data-id');
-        const msg = state.messages.find((m) => m.id === id);
+        const msg = state.messages.find((m) => m.id === actionBtn.getAttribute('data-id'));
         if (!msg) return;
-
         if (action === 'copy') copyText(msg.content);
         else if (action === 'share') openShareModal(msg);
         else if (action === 'report') openReportModal(msg.id);
