@@ -15,8 +15,6 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.insurance.agent.ai.annotation.TrackAIResponseTime;
 import com.insurance.agent.ai.dto.AgentRequest;
 import com.insurance.agent.ai.dto.AgentStreamResponse;
@@ -88,14 +86,9 @@ public class AgentOrchestrationServiceImpl implements IAgentOrchestrationService
 			
 			ToolDomain primaryDomain = detectedDomains.stream().findFirst().orElse(ToolDomain.GENERAL);
 
-			try {
-				
-				if(log.isInfoEnabled())
-				log.info("MCP tools found for calling {}", new ObjectMapper().writeValueAsString(mcpTools));
-			} catch (JsonProcessingException e) {
-				// TODO Auto-generated catch block
-				e.printStackTrace();
-			}
+			log.info("[AGENT-ORCHESTRATOR] Detected | session={} | domains={} | localBeans={} | mcpTools={}",
+			        sessionId, detectedDomains, selectedTools.length,
+			        java.util.Arrays.stream(mcpTools).map(t -> t.getToolDefinition().name()).toList());
 			
 			if (log.isInfoEnabled()) {
 				log.info(
@@ -122,12 +115,15 @@ public class AgentOrchestrationServiceImpl implements IAgentOrchestrationService
 					.options(ChatOptions.builder().model(aiModel).temperature(temperature));
 
 			if (selectedTools.length > 0) {
-				requestSpec = requestSpec.tools(selectedTools)
-						.toolContext(Map.of("token", token, "userCode", userCode));
+			    requestSpec = requestSpec.tools(selectedTools);
 			}
-			if (selectedTools.length > 0) {
-				requestSpec = requestSpec.toolCallbacks(mcpTools);
+			if (mcpTools.length > 0) {
+			    requestSpec = requestSpec.toolCallbacks(mcpTools);
 			}
+			if (selectedTools.length > 0 || mcpTools.length > 0) {
+			    requestSpec = requestSpec.toolContext(Map.of("token", token, "userCode", userCode));
+			}
+			
 
 			// STEP 5: Stream response, accumulate text, and map each chunk to
 			// AgentStreamResponse

@@ -67,11 +67,6 @@ public class ToolRegistery {
 		this.activeDomainDescriptions = Collections.unmodifiableMap(descriptionsMap);
 		Map<ToolDomain, List<ToolCallback>> mcpGrouped = new EnumMap<>(ToolDomain.class);
 
-		if (log.isInfoEnabled()) {
-			log.info("Mcp Tool List found{}",
-					new ObjectMapper().writeValueAsString(syncMcpToolCallBackProvider.getToolCallbacks()));
-		}
-
 		if (syncMcpToolCallBackProvider == null || syncMcpToolCallBackProvider.getToolCallbacks() == null) {
 			log.error("No MCP Tools Discovered");
 		}
@@ -84,6 +79,12 @@ public class ToolRegistery {
 								callback.getToolDefinition().name()));
 			}
 		}
+		
+		if (log.isInfoEnabled()) {
+			log.info("Mcp Tool List found{}",
+					new ObjectMapper().writeValueAsString(syncMcpToolCallBackProvider.getToolCallbacks()));
+		}
+		
 		for (ToolDomain domain : mcpGrouped.keySet()) {
 			keywordsMap.computeIfAbsent(domain, d -> d.getDefaultKeywords().stream()
 					.filter(k -> k != null && !k.isBlank()).map(k -> k.trim().toLowerCase(Locale.ROOT)).toList());
@@ -126,7 +127,7 @@ public class ToolRegistery {
 	}
 
 	public Set<ToolDomain> getActiveDomains() {
-		return toolsByDomain.keySet();
+		return activeDomainKeywords.keySet();
 	}
 
 	public Set<Entry<ToolDomain, List<ToolCallback>>> mcpToolDomain() {
