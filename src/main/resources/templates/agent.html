@@ -933,7 +933,15 @@
           const downloadUrl = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = downloadUrl;
-          a.download = `insurance-ai-chat-${state.customerNumber || 'session'}.pdf`;
+		  let fileName = `insurance-ai-chat-${state.customerNumber || 'session'}.pdf`;
+		  const disposition = res.headers.get('Content-Disposition');
+		  if (disposition) {
+		    const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";\n]+)/i);
+		    if (match && match[1]) {
+		      fileName = decodeURIComponent(match[1].replace(/['"]/g, '').trim());
+		    }
+		  }
+		  a.download = fileName;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);

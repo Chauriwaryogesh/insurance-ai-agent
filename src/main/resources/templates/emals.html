@@ -1,0 +1,310 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+		<title>{{COMPANY_NAME}} - AI Chat Transcript</title>
+		<style type="text/css">
+			@page {
+				size: A4;
+				margin: 14mm 14mm 18mm 14mm;
+
+				@bottom-left {
+					content: "{{LEGAL_NAME}} | Reg: {{REGISTRATION_NUMBER}}";
+					font-family: Helvetica, Arial, sans-serif;
+					font-size: 8pt;
+					color: #64748b;
+				}
+
+				@bottom-right {
+					content: "Page " counter(page) " of " counter(pages);
+					font-family: Helvetica, Arial, sans-serif;
+					font-size: 8pt;
+					color: #64748b;
+				}
+			}
+
+			body {
+				font-family: Helvetica, Arial, sans-serif;
+				background-color: #fcfdff;
+				color: #1f1f1f;
+				margin: 0;
+				padding: 0;
+				font-size: 9.5pt;
+				line-height: 1.5;
+			}
+
+			.header-banner {
+				background-color: #0f172a;
+				color: #ffffff;
+				border-radius: 12px;
+				padding: 16px 20px;
+				margin-bottom: 12px;
+			}
+
+			.header-table {
+				width: 100%;
+				border-collapse: collapse;
+			}
+
+			.brand-logo {
+				height: 44px;
+				width: auto;
+			}
+
+			.brand-logo-svg svg {
+				height: 44px;
+				width: auto;
+				display: block;
+			}
+
+			.brand-title-fallback {
+				font-size: 16pt;
+				font-weight: bold;
+				color: #ffffff;
+			}
+
+			.header-right {
+				text-align: right;
+				vertical-align: middle;
+			}
+
+			.doc-badge {
+				display: inline-block;
+				background-color: #1e3a8a;
+				color: #dbeafe;
+				font-size: 7.5pt;
+				font-weight: bold;
+				padding: 3px 9px;
+				border-radius: 10px;
+				text-transform: uppercase;
+				letter-spacing: 0.6px;
+			}
+
+			.doc-title {
+				font-size: 12pt;
+				font-weight: bold;
+				color: #ffffff;
+				margin-top: 4px;
+			}
+
+			.gradient-strip {
+				height: 3px;
+				background-color: #4285f4;
+				border-radius: 2px;
+				margin-bottom: 14px;
+			}
+
+			.meta-card {
+				background-color: #f0f4f9;
+				border: 1px solid #dbe4f0;
+				border-radius: 10px;
+				padding: 10px 14px;
+				margin-bottom: 16px;
+			}
+
+			.meta-table {
+				width: 100%;
+				border-collapse: collapse;
+				font-size: 8.5pt;
+			}
+
+			.meta-label {
+				color: #64748b;
+				font-weight: bold;
+				width: 16%;
+				padding: 2px 4px;
+			}
+
+			.meta-value {
+				color: #0f172a;
+				width: 34%;
+				padding: 2px 4px;
+			}
+
+			.msg-row {
+				margin-bottom: 12px;
+				page-break-inside: avoid;
+			}
+
+			.user-row {
+				text-align: right;
+				page-break-after: avoid;
+			}
+
+			.user-bubble {
+				display: inline-block;
+				text-align: left;
+				max-width: 82%;
+				background-color: #e9eef6;
+				color: #0f172a;
+				border-radius: 14px 14px 4px 14px;
+				padding: 10px 14px;
+			}
+
+			.ai-card {
+				background-color: #ffffff;
+				border: 1px solid #e2e8f0;
+				border-radius: 14px;
+				overflow: hidden;
+			}
+
+			.ai-card-top-bar {
+				height: 3px;
+				background-color: #4285f4;
+			}
+
+			.ai-card-body {
+				padding: 12px 15px;
+			}
+
+			.ai-header {
+				margin-bottom: 6px;
+			}
+
+			.role-tag {
+				font-size: 8pt;
+				font-weight: bold;
+				text-transform: uppercase;
+				letter-spacing: 0.4px;
+			}
+
+			.user-tag {
+				color: #2563eb;
+				margin-bottom: 3px;
+			}
+
+			.ai-tag {
+				color: #4285f4;
+				margin-right: 8px;
+			}
+
+			.model-pill {
+				background-color: #f1f5f9;
+				color: #475569;
+				font-size: 7.5pt;
+				padding: 2px 8px;
+				border-radius: 10px;
+			}
+
+			.section-heading {
+				font-size: 8.5pt;
+				font-weight: bold;
+				text-transform: uppercase;
+				letter-spacing: 0.5px;
+				color: #334155;
+				border-left: 3px solid #9b72cb;
+				padding-left: 7px;
+				margin: 10px 0 5px 0;
+			}
+
+			.md-p {
+				margin: 0 0 6px 0;
+				color: #1f2937;
+			}
+
+			.md-ul,
+			.md-ol {
+				margin: 4px 0 8px 0;
+				padding-left: 18px;
+				color: #1f2937;
+			}
+
+			.md-ul li,
+			.md-ol li {
+				margin-bottom: 3px;
+			}
+
+			.inline-code {
+				background-color: #eff6ff;
+				color: #1d4ed8;
+				font-family: Courier, monospace;
+				font-size: 8.5pt;
+				padding: 1px 4px;
+				border-radius: 4px;
+			}
+
+			.md-table {
+				width: 100%;
+				border-collapse: collapse;
+				margin: 8px 0;
+				font-size: 8.5pt;
+			}
+
+			.md-table th {
+				background-color: #f8fafc;
+				color: #475569;
+				text-align: left;
+				padding: 6px 8px;
+				border: 1px solid #e2e8f0;
+				font-weight: bold;
+			}
+
+			.md-table td {
+				padding: 6px 8px;
+				border: 1px solid #e2e8f0;
+				color: #1f2937;
+			}
+
+			.callout-amber {
+				background-color: #fffbeb;
+				border: 1px solid #fde68a;
+				color: #78350f;
+				border-radius: 8px;
+				padding: 8px 10px;
+				font-size: 8.5pt;
+				margin: 8px 0;
+			}
+
+			.company-footer {
+				margin-top: 18px;
+				padding-top: 10px;
+				border-top: 1px solid #e2e8f0;
+				font-size: 8pt;
+				color: #64748b;
+				text-align: center;
+			}
+		</style>
+	</head>
+
+	<body>
+		<div class="header-banner">
+			<table class="header-table">
+				<tr>
+					<td>{{LOGO_BLOCK}}</td>
+					<td class="header-right">
+						<div class="doc-badge">AI Chat Transcript</div>
+						<div class="doc-title">Insurance Agent AI Summary</div>
+					</td>
+				</tr>
+			</table>
+		</div>
+
+		<div class="gradient-strip"></div>
+
+		<div class="meta-card">
+			<table class="meta-table">
+				<tr>
+					<td class="meta-label">Customer No:</td>
+					<td class="meta-value">{{CUSTOMER_NUMBER}}</td>
+					<td class="meta-label">User Code:</td>
+					<td class="meta-value">{{USER_CODE}}</td>
+				</tr>
+				<tr>
+					<td class="meta-label">Session ID:</td>
+					<td class="meta-value">{{SESSION_ID}}</td>
+					<td class="meta-label">Exported At:</td>
+					<td class="meta-value">{{EXPORTED_AT}} ({{MESSAGE_COUNT}} msgs)</td>
+				</tr>
+			</table>
+		</div>
+
+		{{CHAT_MESSAGES_HTML}}
+
+		<div class="company-footer">
+			<strong>{{LEGAL_NAME}}</strong> | {{OFFICE_ADDRESS}}<br />
+			Email: {{COMPANY_EMAIL}} | Phone: {{COMPANY_PHONE}} | Web: {{COMPANY_WEBSITE}}
+		</div>
+	</body>
+
+</html>

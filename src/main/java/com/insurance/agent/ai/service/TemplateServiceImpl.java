@@ -1,9 +1,14 @@
 package com.insurance.agent.ai.service;
 
 import java.io.ByteArrayOutputStream;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -16,6 +21,7 @@ import com.insurance.agent.ai.dto.ChatPdfRequestDTO;
 import com.insurance.agent.ai.dto.ChatPdfRequestDTO.ChatMessageItem;
 import com.insurance.agent.ai.dto.ClientMasterResponseDTO;
 import com.insurance.agent.ai.entity.TemplateEntity;
+import com.insurance.agent.ai.exception.BusinessException;
 import com.insurance.agent.ai.repository.ITemplateRepository;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import com.openhtmltopdf.svgsupport.BatikSVGDrawer;
@@ -35,8 +41,11 @@ public class TemplateServiceImpl implements ITemplateService {
 	private final ClientInformationImpl clientInformationImpl;
 
 	@Override
-	public byte[] generatePdf(String templateCode, String templateType, String templateStatus, String userCode,
+	public Map<String,Object> generatePdf(String templateCode, String templateType, String templateStatus, String userCode,
 			String token, String userLanguage, String sourceSystem, ChatPdfRequestDTO request) {
+		
+		
+		Map<String,Object> templateData= new HashMap<>();
 
 		long start = System.currentTimeMillis();
 
@@ -49,11 +58,14 @@ public class TemplateServiceImpl implements ITemplateService {
 		}
 
 		// 2. Fetch active client company details (DTO, not ResponseEntity)
-		 List<ClientMasterResponseDTO> activeClients = clientInformationImpl.getActiveClient(token, userCode);
-		 
-		 ClientMasterResponseDTO activeClient = activeClients.stream().filter(Objects :: nonNull).findFirst().filter(Objects :: nonNull).get();		 
-		 
-	
+		List<ClientMasterResponseDTO> activeClients = clientInformationImpl.getActiveClient(token, userCode);
+
+		ClientMasterResponseDTO activeClient = activeClients.stream().filter(Objects::nonNull).findFirst()
+				.filter(Objects::nonNull).orElse(null);
+
+		if (activeClient == null) {
+			throw new BusinessException("400", "ACTIVE_CLIENT_NO_RECORD", "No Active Clients Found");
+		}
 
 		// 3. Build chat message cards HTML matching agent.html visual style
 		String chatCardsHtml = buildChatMessagesHtml(request.getMessages());
@@ -69,7 +81,11 @@ public class TemplateServiceImpl implements ITemplateService {
 				request.getMessages() != null ? request.getMessages().size() : 0, pdfBytes.length,
 				(System.currentTimeMillis() - start));
 
-		return pdfBytes;
+		//setCompanyName
+		templateData.put("COMPANY_NAME",activeClient.getCompanyName());
+
+		templateData.put("PDF_DATA",pdfBytes);
+		return templateData;
 	}
 
 	private String populateTemplate(String html, ClientMasterResponseDTO client, ChatPdfRequestDTO req, String userCode,
@@ -85,10 +101,8 @@ public class TemplateServiceImpl implements ITemplateService {
 		String phone = client != null && hasText(client.getPrimaryContactPhone()) ? client.getPrimaryContactPhone()
 				: "";
 		String website = client != null && hasText(client.getWebsiteUrl()) ? client.getWebsiteUrl() : "";
-		String logoBlock = (client != null && hasText(client.getLogoUrl()))
-				? "<img class=\"brand-logo\" src=\"" + escapeAttr(client.getLogoUrl()) + "\" alt=\""
-						+ escapeHtml(companyName) + "\" />"
-				: "<div class=\"brand-title-fallback\">" + escapeHtml(companyName) + "</div>";
+
+		String logoBlock = buildLogoBlock(client, companyName);
 
 		String exportedAt = hasText(req.getExportedAt()) ? req.getExportedAt()
 				: LocalDateTime.now().format(DISPLAY_FMT);
@@ -112,15 +126,22 @@ public class TemplateServiceImpl implements ITemplateService {
 
 		StringBuilder sb = new StringBuilder();
 		for (ChatMessageItem msg : messages) {
+
 			if (msg == null || !hasText(msg.getContent())) {
 				continue;
 			}
+
+			if ("assistant".equalsIgnoreCase(msg.getRole()) && ("connection-error".equalsIgnoreCase(msg.getModel())
+					|| msg.getContent().startsWith("I apologize, I encountered an issue"))) {
+				continue;
+			}
+
 			boolean isUser = "user".equalsIgnoreCase(msg.getRole());
 			if (isUser) {
-				sb.append("<div class=\"msg-row user-row\">").append("<div class=\"user-bubble\">")
-						.append("<div class=\"role-tag user-tag\">You</div>").append("<div class=\"msg-text\">")
-						.append(escapeHtml(msg.getContent()).replace("\n", "<br />")).append("</div>")
-						.append("</div></div>");
+				sb.append("<div class=\"msg-row user-row\" style=\"page-break-after: avoid; break-after: avoid;\">")
+						.append("<div class=\"user-bubble\">").append("<div class=\"role-tag user-tag\">You</div>")
+						.append("<div class=\"msg-text\">").append(escapeHtml(msg.getContent()).replace("\n", "<br />"))
+						.append("</div>").append("</div></div>");
 			} else {
 				String modelLabel = hasText(msg.getModel()) ? msg.getModel() : "gemini";
 				String tokenPart = (msg.getTotalTokens() != null && msg.getTotalTokens() > 0)
@@ -138,10 +159,6 @@ public class TemplateServiceImpl implements ITemplateService {
 		return sb.toString();
 	}
 
-	/**
-	 * Converts Markdown (headings, tables, numbered lists, bullets, bold, inline
-	 * code, and discrepancy callout) to valid XHTML matching agent.html styling.
-	 */
 	private String markdownToXhtml(String markdown) {
 		String[] lines = markdown.split("\\r?\\n");
 		StringBuilder html = new StringBuilder();
@@ -337,5 +354,24 @@ public class TemplateServiceImpl implements ITemplateService {
 
 	private boolean hasText(String s) {
 		return s != null && !s.trim().isEmpty();
+	}
+
+	private String buildLogoBlock(ClientMasterResponseDTO client, String companyName) {
+		if (client == null || !hasText(client.getLogoUrl())) {
+			return "<div class=\"brand-title-fallback\">" + escapeHtml(companyName) + "</div>";
+		}
+		String logoUrl = client.getLogoUrl().trim();
+		if (logoUrl.startsWith("data:image/svg+xml")) {
+			int commaIdx = logoUrl.indexOf(',');
+			if (commaIdx > 0) {
+				String rawPayload = logoUrl.substring(commaIdx + 1);
+				String svgMarkup = logoUrl.substring(0, commaIdx).contains(";base64")
+						? new String(Base64.getDecoder().decode(rawPayload), StandardCharsets.UTF_8)
+						: URLDecoder.decode(rawPayload, StandardCharsets.UTF_8);
+				return "<div class=\"brand-logo-svg\">" + svgMarkup + "</div>";
+			}
+		}
+		return "<img class=\"brand-logo\" src=\"" + escapeAttr(logoUrl) + "\" alt=\"" + escapeHtml(companyName)
+				+ "\" />";
 	}
 }

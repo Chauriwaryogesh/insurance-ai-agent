@@ -1,5 +1,6 @@
 package com.insurance.agent.ai.service;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -7,7 +8,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 import org.springframework.ai.chat.client.ChatClient;
@@ -47,6 +50,8 @@ public class AgentOrchestrationServiceImpl implements IAgentOrchestrationService
 	private final ToolRegistery toolRegistry;
 	private final AiTokenAndValidationAdvisor tokenAndValidationAdvisor;
 
+	private final AiModelRouterService aiModelRouterService;
+
 	@Value("${spring.ai.google.genai.chat.options.model}")
 	private String aiModel;
 
@@ -79,7 +84,8 @@ public class AgentOrchestrationServiceImpl implements IAgentOrchestrationService
 			log.info("User Prompt: {}", userPrompt);
 		}
 
-		// STEP 1: Fetch previous 5 turns (10 messages) from Redis BEFORE saving current turn
+		// STEP 1: Fetch previous 5 turns (10 messages) from Redis BEFORE saving current
+		// turn
 		return Flux.defer(() -> {
 			final Boolean newSession = redisChatMemeory.syncSessionOrReset(customerNumber, sessionId);
 
@@ -93,6 +99,17 @@ public class AgentOrchestrationServiceImpl implements IAgentOrchestrationService
 
 			Set<ToolDomain> detectedDomains = intentRouter.detectDomains(userPrompt, lastUserMsg, lastAssistantMsg,
 					lastDomain);
+
+//			ToolDomain toolDomain = detectedDomains.stream().filter(r -> r.equals(ToolDomain.GENERAL)).findFirst()
+//					.orElse(null);
+
+			boolean isGeneralOnly = detectedDomains.size() == 1 && detectedDomains.contains(ToolDomain.GENERAL);
+			GoogleGenAiThinkingLevel effectiveThinking = isGeneralOnly ? GoogleGenAiThinkingLevel.MINIMAL: thinkingLevel;
+			
+			if (isGeneralOnly) {
+				request.setThinkingLevel(ThinkingLevelEnum.MINIMAL);
+				request.setIncludeThoughts(Boolean.FALSE);
+			}
 
 			// STEP 2: Detect Intent (3-layer funnel) & auto-fetch ONLY matching
 			// AiAgentTools Set<ToolDomain> detectedDomains =
@@ -126,113 +143,130 @@ public class AgentOrchestrationServiceImpl implements IAgentOrchestrationService
 
 			// STEP 4: Build ChatClient request using defaultSystem (from file) + dynamic
 			// tools + advisors + history
-			ChatClient.ChatClientRequestSpec requestSpec = chatClient.prompt()
-					.system(sp -> sp.param("customerContext", customerContext).param("userLanguage", language)
-							.param("clarifyHint", clarifyHint))
-					.messages(history).user(userPrompt).advisors(tokenAndValidationAdvisor)
-					.options(GoogleGenAiChatOptions.builder().model(aiModel).temperature(temperature)
-							.thinkingLevel(thinkingLevel).includeThoughts(request.getIncludeThoughts())
-							.googleSearchRetrieval(request.getGoogleSearchRetrieval()).maxOutputTokens(maxTokenOutput));
 
-			if (log.isInfoEnabled()) {
-				log.info(
-						"   RequestSpec | session={} | model={} | temp={} | thinkingLevel={} | includeThoughts={} | googleSearchRetrieval={} | maxOutputTokens={}",
-						sessionId, aiModel, temperature, thinkingLevel, request.getIncludeThoughts(),
-						request.getGoogleSearchRetrieval(), maxTokenOutput);
-			}
-
-			if (selectedTools.length > 0) {
-				requestSpec = requestSpec.tools(selectedTools);
-			}
-			if (mcpTools.length > 0) {
-				requestSpec = requestSpec.toolCallbacks(mcpTools);
-			}
-			if (selectedTools.length > 0 || mcpTools.length > 0) {
-				requestSpec = requestSpec.toolContext(Map.of("token", token, "userCode", userCode));
-			}
-
-			// STEP 5: Stream response, accumulate text, and map each chunk to
-			// AgentStreamResponse
-
+			List<String> candidateModels = aiModelRouterService.getOrderedAvailableModels();
 			StringBuilder responseAccumulator = new StringBuilder();
-
 			AtomicInteger thoughtChunkCount = new AtomicInteger();
 
-			Flux<AgentStreamResponse> aiStream = requestSpec.stream().chatResponse().concatMapIterable(chatResponse -> {
+			Flux<AgentStreamResponse> aiStream = this.streamWithModelFallback(candidateModels, 0, sessionId,
+					(model, hasEmittedContent) -> {
+						log.info("   Using AI model={} for session={}", model, sessionId);
 
-				List<AgentStreamResponse> events = new ArrayList<>();
+						responseAccumulator.setLength(0);
 
-				if (chatResponse == null) {
-					log.warn("  Received a null ChatResponse chunk from Spring AI stream for sessionId={}", sessionId);
-					return events;
-				}
+						ChatClient.ChatClientRequestSpec requestSpec = chatClient.prompt()
+								.system(sp -> sp.param("customerContext", customerContext)
+										.param("userLanguage", language).param("clarifyHint", clarifyHint))
+								.messages(history).user(userPrompt).advisors(tokenAndValidationAdvisor).options(
+										GoogleGenAiChatOptions.builder().model(aiModel).temperature(temperature)
+												.thinkingLevel(effectiveThinking)
+												.includeThoughts(request.getIncludeThoughts())
+												.googleSearchRetrieval(request.getGoogleSearchRetrieval())
+												.maxOutputTokens(maxTokenOutput));
 
-				// Usage check: agar totalTokens > promptTokens + completionTokens hai to
-				// thinking tokens use hue hain
-				Usage usage = chatResponse.getMetadata() != null ? chatResponse.getMetadata().getUsage() : null;
-				if (usage != null) {
-					Integer promptT = usage.getPromptTokens() != null ? usage.getPromptTokens() : 0;
-					Integer compT = usage.getCompletionTokens() != null ? usage.getCompletionTokens() : 0;
-					Integer totalT = usage.getTotalTokens() != null ? usage.getTotalTokens() : 0;
-					int hiddenThinkingTokens = totalT - (promptT + compT);
+						if (log.isInfoEnabled()) {
+							log.info("RequestSpec | session={} | model={} | temp={} | thinkingLevel={} | includeThoughts={} | googleSearchRetrieval={} | maxOutputTokens={}",
+									sessionId, aiModel, temperature,
+									effectiveThinking,
+									request.getIncludeThoughts(), request.getGoogleSearchRetrieval(), maxTokenOutput);
+						}
 
-					log.info(
-							"  Token usage received from LLM for sessionId={}: promptTokens={}, completionTokens={}, totalTokens={}, estimatedThinkingTokens={}",
-							sessionId, promptT, compT, totalT, hiddenThinkingTokens);
-				} else {
-					log.info("  No token usage metadata attached to this streaming chunk for sessionId={}", sessionId);
-				}
+						if (selectedTools.length > 0) {
+							requestSpec = requestSpec.tools(selectedTools);
+						}
+						if (mcpTools.length > 0) {
+							requestSpec = requestSpec.toolCallbacks(mcpTools);
+						}
+						if (selectedTools.length > 0 || mcpTools.length > 0) {
+							requestSpec = requestSpec.toolContext(Map.of("token", token, "userCode", userCode));
+						}
+						// step 5: Stream the response from the LLM, handling reasoning parts and
+						// content chunks, and accumulate the final response for saving in Redis.
+						return requestSpec.stream().chatResponse().concatMapIterable(chatResponse -> {
 
-				var output = chatResponse.getResult() != null ? chatResponse.getResult().getOutput() : null;
+							List<AgentStreamResponse> events = new ArrayList<>();
 
-				if (output == null) {
-					log.warn("[ ChatResponse result output is null for sessionId={}; skipping this chunk", sessionId);
-					return events;
-				}
+							if (chatResponse == null) {
+								log.warn("  Received a null ChatResponse chunk from Spring AI stream for sessionId={}",
+										sessionId);
+								return events;
+							}
 
-				List<ReasoningPart> reasoning = output.getReasoning();
-				log.info(" Inspecting LLM output for sessionId={}: metadata={}, hasReasoningList={}, textLength={}",
-						sessionId, output.getMetadata(), output.getReasoning() != null,
-						output.getText() != null ? output.getText().length() : 0);
+							// Usage check: agar totalTokens > promptTokens + completionTokens hai to
+							// thinking tokens use hue hain
+							Usage usage = chatResponse.getMetadata() != null ? chatResponse.getMetadata().getUsage()
+									: null;
+							if (usage != null) {
+								Integer promptT = usage.getPromptTokens() != null ? usage.getPromptTokens() : 0;
+								Integer compT = usage.getCompletionTokens() != null ? usage.getCompletionTokens() : 0;
+								Integer totalT = usage.getTotalTokens() != null ? usage.getTotalTokens() : 0;
+								int hiddenThinkingTokens = totalT - (promptT + compT);
 
-				if (reasoning != null && !reasoning.isEmpty()) {
+								log.info(
+										"  Token usage received from LLM for sessionId={}: promptTokens={}, completionTokens={}, totalTokens={}, estimatedThinkingTokens={}",
+										sessionId, promptT, compT, totalT, hiddenThinkingTokens);
+							} else {
+								log.info("  No token usage metadata attached to this streaming chunk for sessionId={}",
+										sessionId);
+							}
 
-					String reason = reasoning.stream().map(r -> r.text()).filter(Objects::nonNull)
-							.collect(Collectors.joining());
+							var output = chatResponse.getResult() != null ? chatResponse.getResult().getOutput() : null;
 
-					log.info(
-							"  Reasoning parts received from the LLM: partCount={}, combinedTextLength={}, combinedText={}",
-							reasoning.size(), reason.length(), reason);
+							if (output == null) {
+								log.warn("[ ChatResponse result output is null for sessionId={}; skipping this chunk",
+										sessionId);
+								return events;
+							}
 
-					log.info("   Thought: {}", reasoning);
-					if (reason != null && !reason.isEmpty()) {
-						thoughtChunkCount.incrementAndGet();
-						log.info("  Emitting EventType.THOUGHT event to UI stream for sessionId={}", sessionId);
+							List<ReasoningPart> reasoning = output.getReasoning();
+							log.info(
+									" Inspecting LLM output for sessionId={}: metadata={}, hasReasoningList={}, textLength={}",
+									sessionId, output.getMetadata(), output.getReasoning() != null,
+									output.getText() != null ? output.getText().length() : 0);
 
-						events.add(buildStreamResponse(sessionId, reason, EventType.THOUGHT, chatResponse));
-					} else {
-						log.warn(
-								"  ReasoningPart list was not empty (partCount={}), but extracted text is empty for sessionId={}. Model may have sent only an empty thought block or signature.",
-								reasoning.size(), sessionId);
-					}
+							if (reasoning != null && !reasoning.isEmpty()) {
 
-				} else {
-					log.info("  No ReasoningPart entries present in this chunk from the LLM for sessionId={}",
-							sessionId);
-				}
+								String reason = reasoning.stream().map(r -> r.text()).filter(Objects::nonNull)
+										.collect(Collectors.joining());
 
-				String text = output.getText();
-				if (text != null && !text.isEmpty()) {
-					responseAccumulator.append(text);
+								log.info(
+										"  Reasoning parts received from the LLM: partCount={}, combinedTextLength={}, combinedText={}",
+										reasoning.size(), reason.length(), reason);
 
-					log.info("  Emitting EventType.CONTENT chunk to UI stream for sessionId={} with chunkLength={}",
-							sessionId, text.length());
+								log.info("   Thought: {}", reasoning);
+								if (reason != null && !reason.isEmpty()) {
+									thoughtChunkCount.incrementAndGet();
+									log.info("  Emitting EventType.THOUGHT event to UI stream for sessionId={}",
+											sessionId);
 
-					events.add(buildStreamResponse(sessionId, text, EventType.CONTENT, chatResponse));
-				}
+									events.add(buildStreamResponse(sessionId, reason, EventType.THOUGHT, chatResponse));
+								} else {
+									log.warn(
+											"  ReasoningPart list was not empty (partCount={}), but extracted text is empty for sessionId={}. Model may have sent only an empty thought block or signature.",
+											reasoning.size(), sessionId);
+								}
 
-				return events;
-			});
+							} else {
+								log.info(
+										"  No ReasoningPart entries present in this chunk from the LLM for sessionId={}",
+										sessionId);
+							}
+
+							String text = output.getText();
+							if (text != null && !text.isEmpty()) {
+								responseAccumulator.append(text);
+
+								log.info(
+										"  Emitting EventType.CONTENT chunk to UI stream for sessionId={} with chunkLength={}",
+										sessionId, text.length());
+
+								events.add(buildStreamResponse(sessionId, text, EventType.CONTENT, chatResponse));
+							}
+
+							return events;
+						});
+
+					});
 
 			Flux<AgentStreamResponse> statusStep = Boolean.TRUE.equals(request.getIncludeThoughts())
 					? Flux.just(buildStreamResponse(sessionId,
@@ -250,17 +284,44 @@ public class AgentOrchestrationServiceImpl implements IAgentOrchestrationService
 
 		}).onErrorResume(ex -> {
 			log.error("   Pipeline error | session={} | customer={}", sessionId, customerNumber, ex);
-			return Flux.just(buildStreamResponse(sessionId,
-					"I apologize, I encountered an issue retrieving your details. Please try again.", EventType.ERROR,
-					null));
+
+			String friendlyMessage = this.resolveLLMErrorMessage(ex);
+
+			return Flux.just(buildStreamResponse(sessionId, friendlyMessage, EventType.ERROR, null));
 		});
+	}
+
+	private String resolveLLMErrorMessage(Throwable ex) {
+		Throwable curr = ex;
+		while (curr != null) {
+			String msg = curr.getMessage() != null ? curr.getMessage() : "";
+			String lower = msg.toLowerCase();
+
+			if (lower.contains("503") || lower.contains("unavailable") || lower.contains("high demand")
+					|| lower.contains("overloaded")) {
+				return "The AI model is currently experiencing high demand (temporary spike). Please wait a few seconds and try again.";
+			}
+			if (lower.contains("429") || lower.contains("resource_exhausted") || lower.contains("rate limit")
+					|| lower.contains("quota")) {
+				return "Too many AI requests right now. Please wait a moment and try again.";
+			}
+			if (lower.contains("timeout") || lower.contains("timed out")) {
+				return "The AI service took too long to respond. Please try again.";
+			}
+			curr = curr.getCause();
+		}
+		return "I apologize, I encountered an issue retrieving your details. Please try again.";
 	}
 
 	private AgentStreamResponse buildStreamResponse(String sessionId, String reasoning, EventType eventType,
 			ChatResponse chatResponse) {
 
 		if (chatResponse == null || chatResponse.getResult() == null || chatResponse.getResult().getOutput() == null) {
-			log.warn("   ChatResponse is null or incomplete. Returning empty AgentStreamResponse.");
+
+			if (eventType != EventType.STATUS && eventType != EventType.ERROR) {
+				log.warn("[AGENT-ORCHESTRATOR] ChatResponse is null or incomplete for eventType={}", eventType);
+			}
+
 			AgentStreamResponse emptyResponse = new AgentStreamResponse();
 			emptyResponse.setSessionId(sessionId);
 			emptyResponse.setConversationId(UUID.randomUUID().toString());
@@ -318,6 +379,32 @@ public class AgentOrchestrationServiceImpl implements IAgentOrchestrationService
 
 		return level;
 	}
-	
-	//services changes done
+
+	private Flux<AgentStreamResponse> streamWithModelFallback(List<String> models, int index, String sessionId,
+			BiFunction<String, AtomicBoolean, Flux<AgentStreamResponse>> modelStreamBuilder) {
+
+		String currentModel = models.get(index);
+		AtomicBoolean hasEmittedContent = new AtomicBoolean(false);
+
+		return modelStreamBuilder.apply(currentModel, hasEmittedContent).timeout(Duration.ofSeconds(12))
+				.onErrorResume(ex -> {
+					boolean canSwitch = !hasEmittedContent.get() && aiModelRouterService.isRetryableModelError(ex)
+							&& index + 1 < models.size();
+
+					if (canSwitch) {
+						aiModelRouterService.markModelDown(currentModel, ex.getClass().getSimpleName());
+						String nextModel = models.get(index + 1);
+						log.warn("[MODEL-FAILOVER] {} failed -> switching to {} | session={}", currentModel, nextModel,
+								sessionId);
+						return Flux.concat(
+								Flux.just(buildStreamResponse(sessionId, "Switching to backup AI model...",
+										EventType.STATUS, null)),
+								streamWithModelFallback(models, index + 1, sessionId, modelStreamBuilder));
+					}
+					log.error("   Pipeline error | model={} | session={}", currentModel, sessionId, ex);
+					return Flux.just(buildStreamResponse(sessionId, resolveLLMErrorMessage(ex), EventType.ERROR, null));
+				});
+	}
+
+	// services changes done
 }

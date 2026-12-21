@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
@@ -57,8 +58,9 @@ public class PaymentService {
 	/**
 	 * Calls GET /payments/payment-details (returns List<PolicyDTO>).
 	 */
-	@Retry(name="getPaymentDetails",fallbackMethod = "paymentServiceNotAvailable")
-	@CircuitBreaker(name="getPaymentDetails",fallbackMethod = "paymentServiceNotAvailable")
+	@Cacheable(value = "paymentDetailsCache", key = "#criteria.policyNumber + '-' + #criteria.customerNumber + '-' + #criteria.paymentTxnId + '-' + #criteria.transactionId")
+	@Retry(name = "getPaymentDetails", fallbackMethod = "paymentServiceNotAvailable")
+	@CircuitBreaker(name = "getPaymentDetails", fallbackMethod = "paymentServiceNotAvailable")
 	public List<PolicyDTO> getPaymentsDetails(PaymentSearchCriteria criteria, String token, String userCode) {
 		Map<String, String> queryParam = new HashMap<>();
 		if (criteria != null) {
@@ -112,8 +114,10 @@ public class PaymentService {
 	 * Calls GET /payments/transactions (returns List<PaymentsDTO> directly,
 	 * supporting date ranges).
 	 */
-	@Retry(name="getTransactionDetails",fallbackMethod = "paymentServiceNotAvailable")
-	@CircuitBreaker(name="getTransactionDetails",fallbackMethod = "paymentServiceNotAvailable")
+
+	@Cacheable(value = "paymentTransactionsCache", key = "#criteria.paymentTxnId + '-' + #criteria.transactionId + '-' + #criteria.parentTransactionId + '-' + #criteria.gatewayPaymentId")
+	@Retry(name = "getTransactionDetails", fallbackMethod = "paymentServiceNotAvailable")
+	@CircuitBreaker(name = "getTransactionDetails", fallbackMethod = "paymentServiceNotAvailable")
 	public List<PaymentsDTO> getTransactionDetails(TransactionSearchCriteria criteria, String token, String userCode) {
 		Map<String, String> queryParam = new HashMap<>();
 		if (criteria != null) {
@@ -174,10 +178,16 @@ public class PaymentService {
 			map.put(key, value.trim());
 		}
 	}
-	
-	public List<PolicyDTO> paymentServiceNotAvailable(PaymentSearchCriteria criteria, String token, String userCode, Throwable t){
-		
-		throw new BusinessException("400","Payment Tool MCP","Payment Service Not available");
+
+	// @Cacheable(value = "paymentDetailsCache", key = "#criteria.policyNumber + '-'
+	// + #criteria.customerNumber + '-' + #criteria.paymentTxnId + '-' +
+	// #criteria.transactionId")
+	public List<PolicyDTO> paymentServiceNotAvailable(PaymentSearchCriteria criteria, String token, String userCode,
+			Throwable t) {
+
+		log.error("Payment Service Not available: {}", t.getMessage(), t);
+
+		throw new BusinessException("400", "Payment Tool MCP", "Payment Service Not available" + t.getMessage());
 	}
-	
+
 }

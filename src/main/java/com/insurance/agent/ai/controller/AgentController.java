@@ -1,6 +1,7 @@
 package com.insurance.agent.ai.controller;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.springframework.http.ContentDisposition;
@@ -22,6 +23,7 @@ import com.insurance.agent.ai.dto.ClientMasterResponseDTO;
 import com.insurance.agent.ai.exception.BusinessException;
 import com.insurance.agent.ai.service.IAgentOrchestrationService;
 import com.insurance.agent.ai.service.ITemplateService;
+import com.insurance.agent.ai.util.DateUtil;
 import com.insurance.agent.mcp.response.ResponseEntity;
 
 import jakarta.validation.Valid;
@@ -64,7 +66,7 @@ public class AgentController {
 	// generate PDF and fetch Template from DB
 
 	@PostMapping(value = "/v1/generate-pdf", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_PDF_VALUE)
-	public org.springframework.http.ResponseEntity<byte[]> generatePdf(
+	public org.springframework.http.ResponseEntity<Object> generatePdf(
 			@RequestParam(value = "templateCode", required = true) String templateCode,
 			@RequestParam(value = "templateType", required = true) String templateType,
 			@RequestParam(value = "templateStatus", required = true, defaultValue = "Active") String templateStatus,
@@ -74,19 +76,26 @@ public class AgentController {
 			@RequestHeader(value = "sourceSystem", required = false, defaultValue = "WEB") String sourceSystem,
 			@Valid @RequestBody ChatPdfRequestDTO request) {
 
-		byte[] pdfBytes = templateServiceImpl.generatePdf(templateCode, templateType, templateStatus, userCode, token,
-				userLanguage, sourceSystem, request);
+		Map<String, Object> templateData = templateServiceImpl.generatePdf(templateCode, templateType, templateStatus,
+				userCode, token, userLanguage, sourceSystem, request);
 
 		String safeCust = (request.getCustomerNumber() != null && !request.getCustomerNumber().isBlank())
 				? request.getCustomerNumber().replaceAll("[^A-Za-z0-9_-]", "")
 				: "session";
 
+		String companyName = (String) templateData.get("COMPANY_NAME");
+
+		String safeCompany = (companyName != null && !companyName.isBlank())
+		        ? companyName.trim().split("[\\s,]+")[0].replaceAll("[^A-Za-z0-9_-]", "")
+		        : "InsuranceAI";
+		//String[] parts = companyName.split(",");
+
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_PDF);
-		headers.setContentDisposition(
-				ContentDisposition.attachment().filename("insurance-ai-chat-" + safeCust + ".pdf").build());
-
-		return org.springframework.http.ResponseEntity.ok().headers(headers).body(pdfBytes);
+		headers.setContentDisposition(ContentDisposition.attachment()
+				.filename(safeCompany + "_" + safeCust + "_" + DateUtil.getCurrentDateTime() + ".pdf").build());
+		headers.setAccessControlExposeHeaders(List.of("Content-Disposition"));
+		return org.springframework.http.ResponseEntity.ok().headers(headers).body(templateData.get("PDF_DATA"));
 	}
 
 	@RequestMapping(value = "/v1/getActiveClients", method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)

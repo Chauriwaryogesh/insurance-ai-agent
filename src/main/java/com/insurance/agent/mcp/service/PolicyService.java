@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ public class PolicyService {
 
 	private final Environment environment;
 
+	@Cacheable(value = "policyCache", key = "#policyNumber + '-' + #fetchAllBankAccount + '-' + #fetchAllBeneficiary + '-' + #customerNumber + '-' + #bankAccountNumber + '-' + #beneficiaryNumber")
 	@Retry(name = "searchPolicy", fallbackMethod = "policyServiceNotvailable")
 	@CircuitBreaker(name = "searchPolicy", fallbackMethod = "policyServiceNotvailable")
 	public List<PolicyDTO> searchPolicy(String policyNumber, String fetchAllBankAccount, String fetchAllBeneficiary,
@@ -68,14 +70,24 @@ public class PolicyService {
 			throw new RuntimeException("Error fetching policy data: " + serviceResponse.getErrorMessage());
 		}
 
-		return ThirdPartyAPIClient.extractResponse(serviceResponse.getData(), new TypeReference<List<PolicyDTO>>() {
-		});
+		List<PolicyDTO> policyResponse = ThirdPartyAPIClient.extractResponse(serviceResponse.getData(),
+				new TypeReference<List<PolicyDTO>>() {
+				});
+
+		log.info("[POLICY-DEBUG] serviceResponse errorMessage={}, hasData={}",
+				serviceResponse != null ? serviceResponse.getErrorMessage() : "NULL_RESPONSE",
+				serviceResponse != null && serviceResponse.getData() != null);
+
+		return policyResponse;
 	}
 
 	public List<PolicyDTO> policyServiceNotvailable(String policyNumber, String fetchAllBankAccount,
 			String fetchAllBeneficiary, String customerNumber, String bankAccountNumber, String beneficiaryNumber,
-			int page, int size, String jumpTo, String fetchAll, String token, String userCode) {
+			int page, int size, String jumpTo, String fetchAll, String token, String userCode, Throwable t) {
 
-		throw new BusinessException("400", "PAYMENT_MCP_TOOL", "Payment Service Not available");
+		log.error("[POLICY-FALLBACK] Failed for customer={} | exceptionType={} | message={}", customerNumber,
+				t.getClass().getSimpleName(), t.getMessage(), t);
+
+		throw new BusinessException("400", "POLICY_MCP_TOOL", "Policy Service Not available" + t.getMessage());
 	}
 }

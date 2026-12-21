@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
@@ -18,13 +19,16 @@ import com.insurance.agent.mcp.response.ResponseEntity;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class CustomerService {
 
 	private final Environment environment;
 
+	@Cacheable(value = "customerCache", key = "#customerNumber + '-' + #firstName + '-' + #surName + '-' + #email")
 	@Retry(name = "searchCustomer", fallbackMethod = "customerServiceNotAvailable")
 	@CircuitBreaker(name = "searchCustomer", fallbackMethod = "customerServiceNotAvailable")
 	public List<CustomerDTO> searchCustomer(String customerNumber, String firstName, String surName, String email,
@@ -70,7 +74,9 @@ public class CustomerService {
 	public List<CustomerDTO> customerServiceNotAvailable(String customerNumber, String firstName, String surName,
 			String email, String token, String userCode, Throwable t) {
 
-		throw new BusinessException("400", "Customer Tool MCP Failed", "Customer Services Not available");
+		log.error("Customer Service Not available: {}", t.getMessage(), t);
+		throw new BusinessException("400", "Customer Tool MCP Failed",
+				"Customer Services Not available" + t.getMessage());
 
 	}
 
