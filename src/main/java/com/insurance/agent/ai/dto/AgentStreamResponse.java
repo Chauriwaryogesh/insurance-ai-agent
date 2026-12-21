@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.insurance.agent.ai.enums.EventType;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -30,4 +31,6 @@ public class AgentStreamResponse {
 	private int totalTokens;
 	private int completionTokens;
 	private int promptTokens;
+	
+	private EventType eventType;
 }

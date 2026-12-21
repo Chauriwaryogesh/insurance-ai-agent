@@ -3,17 +3,15 @@ package com.insurance.agent.ai.configuration;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ChatClient.Builder;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.mcp.SyncMcpToolCallback;
+import org.springframework.ai.google.genai.GoogleGenAiChatModel;
+import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
+import org.springframework.ai.google.genai.common.GoogleGenAiThinkingLevel;
 import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
-import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.Resource;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -38,19 +36,22 @@ public class AiChatClientConfiguration {
 		if (masterPrompt != null && masterPrompt.exists()) {
 			builder.defaultSystem(masterPrompt);
 		}
-//		ToolCallback[] toolCallbacks = syncMcpToolCallbackProvider.getToolCallbacks();
-//		
-//		if(log.isInfoEnabled()) {
-//			log.info("Registering {} MCP ToolCallbacks with ChatClient", toolCallbacks.length);
-//			log.info("ToolCallbacks: {}", (Object) toolCallbacks);
-//			try {
-//				log.info( "TTools Found for MCP Server {}",new ObjectMapper().writeValueAsString(toolCallbacks));
-//			} catch (JsonProcessingException e) {
-//				// TODO Auto-generated catch block
-//				e.printStackTrace();
-//			}
-//		}
 
 		return builder.build();
 	}
+	
+//	@Primary
+//	@Bean
+//	GoogleGenAiChatOptions googleVertexAiChatClient(GoogleGenAiChatModel chatModel,
+//			@Value("classpath:prompt/insurance-system-prompt.txt") Resource masterPrompt, SyncMcpToolCallbackProvider syncMcpToolCallbackProvider) {
+//
+//		GoogleGenAiChatOptions.Builder builder = GoogleGenAiChatOptions.builder();
+//		
+//		// from UI send thinking level as high or low. Now set to low only. Later we can set it to high or low based on user input.
+//		builder.thinkingLevel(GoogleGenAiThinkingLevel.LOW);
+//		builder.includeThoughts(Boolean.TRUE);	
+//		builder.googleSearchRetrieval(Boolean.FALSE);
+//		
+//		return builder.build();
+//	}
 }

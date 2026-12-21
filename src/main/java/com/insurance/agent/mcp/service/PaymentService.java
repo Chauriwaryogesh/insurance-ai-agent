@@ -13,10 +13,13 @@ import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.insurance.agent.ai.client.ThirdPartyAPIClient;
+import com.insurance.agent.ai.exception.BusinessException;
 import com.insurance.agent.mcp.model.PaymentsDTO;
 import com.insurance.agent.mcp.model.PolicyDTO;
 import com.insurance.agent.mcp.response.ResponseEntity;
 
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
 import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -54,6 +57,8 @@ public class PaymentService {
 	/**
 	 * Calls GET /payments/payment-details (returns List<PolicyDTO>).
 	 */
+	@Retry(name="getPaymentDetails",fallbackMethod = "paymentServiceNotAvailable")
+	@CircuitBreaker(name="getPaymentDetails",fallbackMethod = "paymentServiceNotAvailable")
 	public List<PolicyDTO> getPaymentsDetails(PaymentSearchCriteria criteria, String token, String userCode) {
 		Map<String, String> queryParam = new HashMap<>();
 		if (criteria != null) {
@@ -107,6 +112,8 @@ public class PaymentService {
 	 * Calls GET /payments/transactions (returns List<PaymentsDTO> directly,
 	 * supporting date ranges).
 	 */
+	@Retry(name="getTransactionDetails",fallbackMethod = "paymentServiceNotAvailable")
+	@CircuitBreaker(name="getTransactionDetails",fallbackMethod = "paymentServiceNotAvailable")
 	public List<PaymentsDTO> getTransactionDetails(TransactionSearchCriteria criteria, String token, String userCode) {
 		Map<String, String> queryParam = new HashMap<>();
 		if (criteria != null) {
@@ -167,4 +174,10 @@ public class PaymentService {
 			map.put(key, value.trim());
 		}
 	}
+	
+	public List<PolicyDTO> paymentServiceNotAvailable(PaymentSearchCriteria criteria, String token, String userCode, Throwable t){
+		
+		throw new BusinessException("400","Payment Tool MCP","Payment Service Not available");
+	}
+	
 }

@@ -11,9 +11,12 @@ import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.insurance.agent.ai.client.ThirdPartyAPIClient;
+import com.insurance.agent.ai.exception.BusinessException;
 import com.insurance.agent.mcp.model.CustomerDTO;
 import com.insurance.agent.mcp.response.ResponseEntity;
 
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -22,6 +25,8 @@ public class CustomerService {
 
 	private final Environment environment;
 
+	@Retry(name = "searchCustomer", fallbackMethod = "customerServiceNotAvailable")
+	@CircuitBreaker(name = "searchCustomer", fallbackMethod = "customerServiceNotAvailable")
 	public List<CustomerDTO> searchCustomer(String customerNumber, String firstName, String surName, String email,
 			String token, String userCode) {
 
@@ -59,6 +64,13 @@ public class CustomerService {
 		}
 
 		return customerDTO;
+
+	}
+
+	public List<CustomerDTO> customerServiceNotAvailable(String customerNumber, String firstName, String surName,
+			String email, String token, String userCode, Throwable t) {
+
+		throw new BusinessException("400", "Customer Tool MCP Failed", "Customer Services Not available");
 
 	}
 

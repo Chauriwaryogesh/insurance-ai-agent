@@ -11,9 +11,12 @@ import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.insurance.agent.ai.client.ThirdPartyAPIClient;
+import com.insurance.agent.ai.exception.BusinessException;
 import com.insurance.agent.mcp.model.PolicyDTO;
 import com.insurance.agent.mcp.response.ResponseEntity;
 
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -24,6 +27,8 @@ public class PolicyService {
 
 	private final Environment environment;
 
+	@Retry(name = "searchPolicy", fallbackMethod = "policyServiceNotvailable")
+	@CircuitBreaker(name = "searchPolicy", fallbackMethod = "policyServiceNotvailable")
 	public List<PolicyDTO> searchPolicy(String policyNumber, String fetchAllBankAccount, String fetchAllBeneficiary,
 			String customerNumber, String bankAccountNumber, String beneficiaryNumber, int page, int size,
 			String jumpTo, String fetchAll, String token, String userCode) {
@@ -65,5 +70,12 @@ public class PolicyService {
 
 		return ThirdPartyAPIClient.extractResponse(serviceResponse.getData(), new TypeReference<List<PolicyDTO>>() {
 		});
+	}
+
+	public List<PolicyDTO> policyServiceNotvailable(String policyNumber, String fetchAllBankAccount,
+			String fetchAllBeneficiary, String customerNumber, String bankAccountNumber, String beneficiaryNumber,
+			int page, int size, String jumpTo, String fetchAll, String token, String userCode) {
+
+		throw new BusinessException("400", "PAYMENT_MCP_TOOL", "Payment Service Not available");
 	}
 }

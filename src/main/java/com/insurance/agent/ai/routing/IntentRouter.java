@@ -206,7 +206,8 @@ public class IntentRouter {
 	}
 
 	private boolean isPureGreeting(String normalized) {
-		return normalized.length() <= 25 && GREETING_KEYWORDS.stream().anyMatch(normalized::equals);
+		return normalized.length() <=25 && GREETING_KEYWORDS.stream().anyMatch(normalized :: equals);
+		//normalized.length() <= 25 && GREETING_KEYWORDS.stream().anyMatch(normalized :: equals);
 	}
 
 	private boolean isOptionOrAffirmative(String normalized) {

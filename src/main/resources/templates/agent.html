@@ -12,7 +12,7 @@
     * { box-sizing: border-box; }
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #fcfdff;
+      background-color: #ffffff;
       color: #1f1f1f;
       margin: 0;
     }
@@ -26,22 +26,13 @@
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
+    /* Gemini-style clean borderless assistant surface */
     .response-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      background: transparent;
+      border: none;
+      box-shadow: none;
       position: relative;
-      overflow: hidden;
-    }
-    .response-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 2.5px;
-      background: linear-gradient(90deg, #4285f4 0%, #9b72cb 55%, #d96570 100%);
-      opacity: 0.75;
+      padding: 2px 0 !important;
     }
 
     /* Enhanced Suggestion Cards */
@@ -96,6 +87,50 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
+    /* Gemini-style Collapsible Thinking Box */
+    .thought-box {
+      background: #f8f9fa;
+      border: 1px solid #e8eaed;
+      border-radius: 16px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .thought-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .thought-toggle:hover {
+      background: rgba(99, 102, 241, 0.06);
+      color: #1e293b;
+    }
+    .thought-body {
+      padding: 0 14px 12px 14px;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #475569;
+      border-top: 1px dashed #e2e8f0;
+      padding-top: 10px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .thought-chevron {
+      transition: transform 0.2s ease;
+    }
+    .thought-chevron.open {
+      transform: rotate(180deg);
+    }
+
     /* Streaming cursor */
     .stream-cursor {
       display: inline-block;
@@ -130,226 +165,269 @@
     ::-webkit-scrollbar-thumb:hover { background: #bdc1c6; }
   </style>
 </head>
-<body class="h-screen w-screen overflow-hidden flex bg-[#fcfdff] text-[#1f1f1f]">
+<body class="h-screen w-screen overflow-hidden flex bg-white text-[#1f1f1f]">
 
-  <!-- ==================== COLLAPSIBLE LEFT SIDEBAR ==================== -->
+  <!-- ==================== COLLAPSIBLE LEFT SIDEBAR (GEMINI STYLE) ==================== -->
   <aside id="sidebar"
-    class="fixed inset-y-0 left-0 z-30 w-64 bg-[#f0f4f9] border-r border-slate-200/80 flex flex-col justify-between p-4 transform -translate-x-full md:translate-x-0 md:static shrink-0">
-    <div class="min-w-[220px]">
+    class="fixed inset-y-0 left-0 z-30 w-68 bg-[#f0f4f9] flex flex-col justify-between p-3.5 transform -translate-x-full md:translate-x-0 md:static shrink-0">
+    <div class="min-w-[230px] flex flex-col h-full">
       <!-- Brand + Collapse -->
-      <div class="flex items-center justify-between mb-5">
+      <div class="flex items-center justify-between mb-4 px-1">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-8 h-8 rounded-xl gemini-sparkle flex items-center justify-center text-white shadow-sm shrink-0">
+          <div class="w-8 h-8 rounded-full gemini-sparkle flex items-center justify-center text-white shadow-xs shrink-0">
             <i data-lucide="sparkles" class="w-4 h-4"></i>
           </div>
           <div class="min-w-0">
-            <div id="sidebarCompanyShort" class="text-sm font-semibold text-slate-800 leading-tight truncate">Insurance AI</div>
-            <div class="text-[11px] text-slate-500">Agent Studio</div>
+            <div id="sidebarCompanyShort" class="text-sm font-semibold text-[#1f1f1f] leading-tight truncate">Insurance AI</div>
+            <div class="text-[11px] text-[#5f6368]">Assistant</div>
           </div>
         </div>
         <button id="collapseSidebarInsideBtn" type="button" title="Collapse sidebar"
-          class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/80 hover:text-slate-800 transition cursor-pointer"
+          class="p-1.5 rounded-full text-[#5f6368] hover:bg-[#e1e6ed] hover:text-[#1f1f1f] transition cursor-pointer"
           aria-label="Collapse sidebar">
           <i data-lucide="panel-left-close" class="w-4 h-4"></i>
         </button>
       </div>
 
-      <!-- New Chat Button -->
+      <!-- New Chat Pill Button (Gemini signature) -->
       <button id="newChatBtn" type="button"
-        class="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-[#dde3ea] hover:bg-[#d2dae4] text-slate-800 text-sm font-medium transition cursor-pointer">
-        <i data-lucide="plus" class="w-4 h-4"></i>
+        class="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-[#dde3ea] hover:bg-[#d3dbe5] text-[#1f1f1f] text-sm font-medium transition cursor-pointer mb-4">
+        <i data-lucide="square-pen" class="w-4 h-4"></i>
         <span>New chat</span>
       </button>
 
-      <!-- Active Session Card (No chat history — testing phase) -->
-      <div class="mt-5 rounded-2xl bg-white/90 border border-slate-200/80 p-3.5 space-y-2.5 shadow-xs">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Session</span>
-          <button id="editConfigBtn" type="button"
-            class="text-[11px] font-medium text-blue-600 hover:text-blue-700 hover:underline cursor-pointer">
-            Edit
-          </button>
-        </div>
-
-        <div class="space-y-1.5 text-xs">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-slate-500">Customer</span>
-            <span id="sidebarCustomerNo" class="font-medium text-slate-800 truncate max-w-[130px]">Not set</span>
-          </div>
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-slate-500">User</span>
-            <span id="sidebarUserCode" class="font-medium text-slate-800 truncate max-w-[130px]">Not set</span>
-          </div>
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-slate-500">Session ID</span>
-            <span id="sidebarSessionId" class="font-mono text-[11px] text-slate-600 truncate max-w-[120px]">—</span>
-          </div>
-          <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
-            <span class="text-slate-500">Client API</span>
-            <span id="clientApiBadge" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-              Pending
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Bottom Mode Switcher -->
-    <div class="pt-4 border-t border-slate-200/80 space-y-2 min-w-[220px]">
-      <div class="flex items-center justify-between text-xs text-slate-600">
-        <span class="font-medium">Mode</span>
-        <button id="modeToggleBtn" type="button"
-          class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 hover:bg-emerald-200 transition cursor-pointer">
-          Live API
+      <!-- Sidebar Tabs: Session | Company Info -->
+      <div class="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#e4e9f1] mb-4" role="tablist">
+        <button id="tabSessionBtn" type="button" role="tab" aria-selected="true"
+          class="flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-full text-xs font-semibold bg-white text-[#1f1f1f] shadow-2xs transition cursor-pointer">
+          <i data-lucide="user-round" class="w-3.5 h-3.5 text-blue-600"></i>
+          <span>Session</span>
+        </button>
+        <button id="tabCompanyBtn" type="button" role="tab" aria-selected="false"
+          class="flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-full text-xs font-medium text-[#5f6368] hover:text-[#1f1f1f] transition cursor-pointer">
+          <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+          <span>Company</span>
         </button>
       </div>
-      <p id="modeHintText" class="text-[11px] text-slate-500 leading-snug break-all">
-        3 APIs loaded dynamically from url.html
-      </p>
+
+      <!-- Tab Panel 1: Session Details -->
+      <div id="panelSession" class="flex-1 overflow-y-auto space-y-3">
+        <div class="rounded-2xl bg-white/90 border border-slate-200/70 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-[#5f6368]">Active Session</span>
+            <button id="editConfigBtn" type="button"
+              class="text-[11px] font-medium text-blue-600 hover:text-blue-700 hover:underline cursor-pointer">
+              Edit
+            </button>
+          </div>
+          <div class="space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[#5f6368]">Customer</span>
+              <span id="sidebarCustomerNo" class="font-medium text-[#1f1f1f] truncate max-w-[130px]">Not set</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[#5f6368]">User</span>
+              <span id="sidebarUserCode" class="font-medium text-[#1f1f1f] truncate max-w-[130px]">Not set</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[#5f6368]">Session</span>
+              <span id="sidebarSessionId" class="font-mono text-[11px] text-[#5f6368] truncate max-w-[120px]">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab Panel 2: Company Info (Moved from Footer) -->
+      <div id="panelCompany" class="hidden flex-1 overflow-y-auto space-y-3">
+        <div class="rounded-2xl bg-white/95 border border-slate-200/70 p-4 space-y-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <i data-lucide="building-2" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <div id="companyTabName" class="text-xs font-semibold text-[#1f1f1f] leading-snug">Parametrix Insurance Limited</div>
+              <div id="companyTabReg" class="text-[11px] text-[#5f6368] hidden"></div>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 pt-2 border-t border-slate-100 text-xs text-[#444746]">
+            <div id="companyTabAddressWrap" class="flex items-start gap-2">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i>
+              <span id="companyTabAddress" class="leading-relaxed">Parametrix Corporate Office, Nagpur, Maharashtra, 440001</span>
+            </div>
+
+            <div id="companyTabEmailWrap" class="hidden flex items-center gap-2">
+              <i data-lucide="mail" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+              <a id="companyTabEmail" href="mailto:" class="text-blue-600 hover:underline truncate"></a>
+            </div>
+
+            <div id="companyTabPhoneWrap" class="hidden flex items-center gap-2">
+              <i data-lucide="phone" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+              <span id="companyTabPhone"></span>
+            </div>
+
+            <div id="companyTabWebsiteWrap" class="hidden flex items-center gap-2">
+              <i data-lucide="globe" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+              <a id="companyTabWebsite" href="#" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline truncate"></a>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </aside>
 
   <!-- Mobile Backdrop -->
   <div id="sidebarBackdrop" class="fixed inset-0 bg-black/30 z-20 hidden md:hidden"></div>
 
-  <!-- ==================== MAIN WORKSPACE ==================== -->
-  <div class="flex-1 flex flex-col min-w-0 h-full">
+  <!-- ==================== MAIN WORKSPACE (GEMINI STYLE) ==================== -->
+  <div class="flex-1 flex flex-col min-w-0 h-full bg-white">
 
-    <!-- Dynamic Client-Branded Top Header -->
-    <header class="h-16 border-b border-slate-200/80 px-4 md:px-6 flex items-center justify-between shrink-0 bg-white/95 backdrop-blur">
+    <!-- Minimal Gemini-Style Top Header -->
+    <header class="h-14 px-4 md:px-6 flex items-center justify-between shrink-0 bg-white/95 backdrop-blur">
       <div class="flex items-center gap-3 min-w-0">
         <button id="toggleSidebarBtn" type="button" title="Toggle sidebar"
-          class="p-2 -ml-1.5 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer shrink-0"
+          class="p-2 -ml-1.5 rounded-full text-[#5f6368] hover:bg-[#f0f4f9] hover:text-[#1f1f1f] transition cursor-pointer shrink-0"
           aria-label="Toggle sidebar">
-          <i data-lucide="panel-left" class="w-5 h-5"></i>
+          <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
 
-        <!-- Dynamic Client Logo (populated from CLIENT_INFO API) -->
-        <div id="headerLogoContainer" class="hidden items-center bg-slate-900 rounded-xl px-2.5 py-1 shadow-xs shrink-0">
-          <img id="headerClientLogo" src="" alt="Company Logo" class="h-7 w-auto" />
+        <!-- Dynamic Client Logo -->
+        <div id="headerLogoContainer" class="hidden items-center bg-slate-900 rounded-lg px-2 py-1 shrink-0">
+          <img id="headerClientLogo" src="" alt="Company Logo" class="h-6 w-auto" />
         </div>
 
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 min-w-0">
-            <span id="headerCompanyName" class="text-sm md:text-base font-semibold text-slate-800 truncate">Insurance Agent AI</span>
-            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 shrink-0">
-              Read-Only AI
-            </span>
-          </div>
-          <div id="headerClientMeta" class="hidden lg:block text-[11px] text-slate-400 truncate">
-            AI Customer Support Assistant
-          </div>
+        <div class="min-w-0 flex items-center gap-2">
+          <span id="headerCompanyName" class="text-base font-medium text-[#1f1f1f] truncate">Insurance AI</span>
+          <span id="headerClientMeta" class="hidden"></span>
         </div>
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
         <button id="downloadPdfBtn" type="button"
-          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 transition cursor-pointer">
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-[#444746] bg-[#f0f4f9] hover:bg-[#e3e9f2] disabled:opacity-60 transition cursor-pointer">
           <i id="downloadPdfIcon" data-lucide="file-down" class="w-3.5 h-3.5"></i>
-          <span id="downloadPdfLabel">Download PDF</span>
+          <span id="downloadPdfLabel">Export PDF</span>
         </button>
       </div>
     </header>
 
     <!-- Chat Scroll Area -->
-    <main id="chatScrollArea" class="flex-1 overflow-y-auto px-4 md:px-6 py-6">
-      <div class="max-w-3xl mx-auto">
+    <main id="chatScrollArea" class="flex-1 overflow-y-auto px-4 md:px-8 lg:px-10 py-5">
+      <div class="max-w-5xl w-full mx-auto">
 
-        <!-- Welcome State -->
-        <section id="welcomeState" class="py-8 md:py-12 text-center space-y-6 fade-slide-in">
-          <div class="w-12 h-12 mx-auto rounded-2xl gemini-sparkle flex items-center justify-center text-white shadow-md">
-            <i data-lucide="sparkles" class="w-6 h-6"></i>
-          </div>
-          <div class="space-y-2">
-            <h1 class="text-2xl md:text-4xl font-semibold tracking-tight">
+        <!-- Gemini Welcome State -->
+        <section id="welcomeState" class="py-12 md:py-16 space-y-8 fade-slide-in">
+          <div class="space-y-2 text-left sm:text-center">
+            <h1 class="text-3xl md:text-5xl font-semibold tracking-tight leading-tight">
               <span class="gemini-text-gradient">Hello,</span>
-              <span id="welcomeUserName" class="text-slate-800">Insurance Assistant</span>
+              <span id="welcomeUserName" class="text-[#1f1f1f]">there</span>
             </h1>
-            <p class="text-sm text-slate-500 max-w-md mx-auto">
-              Ask about customer details, policies, KYC, payments, or run a full policy health check.
+            <p class="text-lg md:text-xl text-[#5f6368] font-normal">
+              How can I help with your insurance today?
             </p>
           </div>
 
-          <!-- Starter Prompt Cards -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-xl mx-auto pt-2 text-left">
+          <!-- Gemini Starter Prompt Chips -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-w-5xl mx-auto pt-2 text-left">
             <button type="button" data-prompt="Provide me email and policy details"
-              class="starter-chip group p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-blue-300 hover:shadow-xs transition text-xs text-slate-700 flex items-center justify-between gap-2 cursor-pointer">
-              <span class="flex items-center gap-2.5">
+              class="starter-chip group p-4 rounded-2xl bg-[#f0f4f9] hover:bg-[#e5ecf5] transition text-xs text-[#1f1f1f] flex items-center justify-between gap-2 cursor-pointer">
+              <span class="flex items-center gap-2.5 font-medium">
                 <i data-lucide="mail" class="w-4 h-4 text-blue-600 shrink-0"></i>
                 <span>Provide me email and policy details</span>
               </span>
-              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 shrink-0"></i>
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-[#5f6368] group-hover:text-blue-600 shrink-0"></i>
             </button>
 
             <button type="button" data-prompt="Check my policy health and any risks"
-              class="starter-chip group p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-purple-300 hover:shadow-xs transition text-xs text-slate-700 flex items-center justify-between gap-2 cursor-pointer">
-              <span class="flex items-center gap-2.5">
+              class="starter-chip group p-4 rounded-2xl bg-[#f0f4f9] hover:bg-[#e5ecf5] transition text-xs text-[#1f1f1f] flex items-center justify-between gap-2 cursor-pointer">
+              <span class="flex items-center gap-2.5 font-medium">
                 <i data-lucide="activity" class="w-4 h-4 text-purple-600 shrink-0"></i>
                 <span>Check my policy health and risks</span>
               </span>
-              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-400 group-hover:text-purple-600 shrink-0"></i>
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-[#5f6368] group-hover:text-purple-600 shrink-0"></i>
             </button>
 
             <button type="button" data-prompt="Check if I have any overdue payments or late fees"
-              class="starter-chip group p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 hover:shadow-xs transition text-xs text-slate-700 flex items-center justify-between gap-2 cursor-pointer">
-              <span class="flex items-center gap-2.5">
+              class="starter-chip group p-4 rounded-2xl bg-[#f0f4f9] hover:bg-[#e5ecf5] transition text-xs text-[#1f1f1f] flex items-center justify-between gap-2 cursor-pointer">
+              <span class="flex items-center gap-2.5 font-medium">
                 <i data-lucide="credit-card" class="w-4 h-4 text-emerald-600 shrink-0"></i>
                 <span>Check overdue payments &amp; late fees</span>
               </span>
-              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600 shrink-0"></i>
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-[#5f6368] group-hover:text-emerald-600 shrink-0"></i>
             </button>
 
             <button type="button" data-prompt="Am I eligible to file a claim or surrender?"
-              class="starter-chip group p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-amber-300 hover:shadow-xs transition text-xs text-slate-700 flex items-center justify-between gap-2 cursor-pointer">
-              <span class="flex items-center gap-2.5">
+              class="starter-chip group p-4 rounded-2xl bg-[#f0f4f9] hover:bg-[#e5ecf5] transition text-xs text-[#1f1f1f] flex items-center justify-between gap-2 cursor-pointer">
+              <span class="flex items-center gap-2.5 font-medium">
                 <i data-lucide="shield-check" class="w-4 h-4 text-amber-600 shrink-0"></i>
                 <span>Check claim or surrender eligibility</span>
               </span>
-              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-600 shrink-0"></i>
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-[#5f6368] group-hover:text-amber-600 shrink-0"></i>
             </button>
           </div>
         </section>
 
         <!-- Messages Container -->
-        <div id="messagesContainer" class="space-y-6 pb-4"></div>
+        <div id="messagesContainer" class="space-y-8 pb-6"></div>
 
       </div>
     </main>
 
-    <!-- Bottom Prompt Bar + 250-Char Limit + Dynamic Client Footer -->
-    <footer class="px-4 md:px-6 pt-2 pb-3 bg-[#fcfdff] border-t border-slate-100 shrink-0">
-      <div class="max-w-3xl mx-auto">
+    <!-- Compact Gemini-Style Floating Composer (Zero Footer Clutter) -->
+    <footer class="px-4 md:px-8 lg:px-10 pt-2 pb-4 bg-white shrink-0">
+      <div class="max-w-5xl w-full mx-auto">
         <form id="chatForm"
-          class="flex items-end gap-2 bg-[#f0f4f9] rounded-3xl px-4 py-2.5 border border-slate-200/70 focus-within:border-blue-400 focus-within:bg-white focus-within:shadow-sm transition">
-          <textarea id="promptInput" rows="1" placeholder="Ask Insurance Agent AI (max 250 characters)..."
-            class="flex-1 bg-transparent border-0 outline-none resize-none text-sm text-slate-800 placeholder:text-slate-500 max-h-36 py-1.5 leading-relaxed"></textarea>
-          <button id="sendBtn" type="submit" disabled
-            class="w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white flex items-center justify-center shrink-0 transition cursor-pointer"
-            aria-label="Send message">
-            <i data-lucide="arrow-up" class="w-4 h-4"></i>
-          </button>
+          class="flex flex-col gap-2 bg-[#f0f4f9] rounded-[28px] px-4 py-3 border border-transparent focus-within:border-slate-300/90 focus-within:bg-white focus-within:shadow-md transition">
+          <textarea id="promptInput" rows="1" placeholder="Ask Insurance AI..."
+            class="w-full bg-transparent border-0 outline-none resize-none text-[15px] text-[#1f1f1f] placeholder:text-[#5f6368] max-h-36 px-1 py-0.5 leading-relaxed"></textarea>
+
+          <!-- Compact Bottom Toolbar Inside Prompt Pill -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <label for="thinkingLevelSelect" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/90 hover:bg-white border border-slate-200/90 text-[11px] font-medium text-[#5f6368] cursor-pointer transition">
+                <i data-lucide="brain" class="w-3.5 h-3.5 text-purple-600 shrink-0"></i>
+                <span>Thinking Level:</span>
+                <select id="thinkingLevelSelect"
+                  class="bg-transparent text-[11px] font-semibold text-[#1f1f1f] focus:outline-none cursor-pointer pr-0.5">
+                  <option value="MINIMAL">Minimal</option>
+                  <option value="LOW" selected>Low</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="HIGH">High / Max</option>
+                </select>
+              </label>
+
+              <button id="includeThoughtsToggle" type="button" aria-pressed="true"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-purple-100 text-purple-800 border border-purple-200 hover:bg-purple-200/70 transition cursor-pointer"
+                title="Show or hide live model thinking process">
+                <i data-lucide="eye" class="w-3 h-3"></i>
+                <span id="includeThoughtsLabel">Thoughts: ON</span>
+              </button>
+
+              <button id="webSearchToggle" type="button" aria-pressed="false"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/80 text-[#444746] border border-slate-200/80 hover:bg-white transition cursor-pointer"
+                title="Enable or disable Google Web Search grounding">
+                <i data-lucide="globe" class="w-3 h-3"></i>
+                <span id="webSearchLabel">Web Search: OFF</span>
+              </button>
+
+              <span id="thinkingLevelBadge" class="hidden"></span>
+            </div>
+
+            <div class="flex items-center gap-2.5 ml-auto">
+              <span id="charCounter" class="text-[11px] text-[#5f6368] font-medium">0 / 250</span>
+              <button id="sendBtn" type="submit" disabled
+                class="w-9 h-9 rounded-full bg-[#1a73e8] hover:bg-[#1557b0] disabled:bg-slate-300 disabled:cursor-not-allowed text-white flex items-center justify-center shrink-0 transition cursor-pointer"
+                aria-label="Send message">
+                <i data-lucide="arrow-up" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
         </form>
 
-        <!-- Character Limit Bar -->
-        <div class="flex items-center justify-between px-3 mt-1.5 text-[11px]">
-          <span id="charLimitError" class="text-rose-600 font-medium hidden flex items-center gap-1">
-            <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
-            <span>Only 250 characters allowed. Please shorten your prompt.</span>
-          </span>
-          <span id="charLimitHint" class="text-slate-400">
-            Max 250 characters per prompt · Click any suggested step to continue
-          </span>
-          <span id="charCounter" class="text-slate-400 font-medium ml-auto shrink-0">0 / 250</span>
-        </div>
-
-        <!-- Dynamic Client Info Footer (populated from CLIENT_INFO API) -->
-        <div id="clientFooterBar"
-          class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
-          <span id="footerCompanyName" class="font-medium text-slate-500">Insurance Agent AI</span>
-          <span id="footerAddress" class="hidden sm:inline"></span>
-          <a id="footerEmail" href="mailto:" class="hidden hover:text-blue-600 transition"></a>
-          <span id="footerPhone" class="hidden md:inline"></span>
-          <a id="footerWebsite" href="#" target="_blank" rel="noopener noreferrer" class="hidden hover:text-blue-600 transition"></a>
+        <!-- Error-only character limit warning (hidden unless > 250 chars) -->
+        <div id="charLimitError" class="hidden mt-1.5 px-3 text-[11px] text-rose-600 font-medium flex items-center gap-1">
+          <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+          <span>Only 250 characters allowed. Please shorten your prompt.</span>
         </div>
       </div>
     </footer>
@@ -364,7 +442,7 @@
         </div>
         <div>
           <h2 class="text-base font-semibold text-slate-900">Start Insurance AI Session</h2>
-          <p class="text-xs text-slate-500">All 3 APIs (Ask, PDF, Active Client) load automatically from <code class="text-[11px]">url.html</code>.</p>
+          <p class="text-xs text-slate-500">Enter your session details to start chatting.</p>
         </div>
       </div>
 
@@ -472,6 +550,36 @@
     </div>
   </div>
 
+  <!-- ==================== HIGH THINKING WARNING MODAL ==================== -->
+  <div id="highThinkWarningModal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-xl border border-amber-200 w-full max-w-md p-6 space-y-4 fade-slide-in">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">High Token Consumption Warning</h3>
+          <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+            Enabling <strong>High / Max Thinking</strong> lets the model perform deep multi-step reasoning, which consumes significantly more output tokens and may increase response time.
+          </p>
+        </div>
+      </div>
+      <div class="rounded-2xl bg-amber-50/80 border border-amber-200/80 px-3.5 py-2.5 text-[11px] text-amber-900 leading-relaxed">
+        Recommended only for complex policy diagnostics, multi-policy comparisons, or claim/surrender analysis. For routine queries, <strong>Low</strong> is faster and more economical.
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="cancelHighThinkBtn" type="button"
+          class="px-4 py-2 rounded-full text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">
+          Cancel
+        </button>
+        <button id="confirmHighThinkBtn" type="button"
+          class="px-4 py-2 rounded-full text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 transition cursor-pointer">
+          Continue with High
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== TOAST ==================== -->
   <div id="toast"
     class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
@@ -508,6 +616,10 @@
         token: '',
         userLanguage: 'en',
         sourceSystem: 'WEB',
+        thinkingLevel: 'LOW',
+        previousThinkingLevel: 'LOW',
+        includeThoughts: true,
+        googleSearchRetrieval: false,
         endpoints: {
           ask: '',
           pdf: '',
@@ -523,16 +635,8 @@
         isGeneratingPdf: false,
         messages: [],
         activeReportMessageId: null,
-        waitingTimerId: null,
         toastTimerId: null
       };
-
-      const WAITING_PHRASES = [
-        'Analyzing your prompt...',
-        'Selecting the right insurance tools...',
-        'Fetching live details securely...',
-        'Preparing your insights & next steps...'
-      ];
 
       /* ==================== DOM REFS ==================== */
       const sidebar = document.getElementById('sidebar');
@@ -541,9 +645,10 @@
       const collapseSidebarInsideBtn = document.getElementById('collapseSidebarInsideBtn');
       const newChatBtn = document.getElementById('newChatBtn');
       const editConfigBtn = document.getElementById('editConfigBtn');
-      const modeToggleBtn = document.getElementById('modeToggleBtn');
-      const modeHintText = document.getElementById('modeHintText');
-      const clientApiBadge = document.getElementById('clientApiBadge');
+      const tabSessionBtn = document.getElementById('tabSessionBtn');
+      const tabCompanyBtn = document.getElementById('tabCompanyBtn');
+      const panelSession = document.getElementById('panelSession');
+      const panelCompany = document.getElementById('panelCompany');
       const downloadPdfBtn = document.getElementById('downloadPdfBtn');
       const downloadPdfLabel = document.getElementById('downloadPdfLabel');
 
@@ -558,11 +663,16 @@
       const headerCompanyName = document.getElementById('headerCompanyName');
       const headerClientMeta = document.getElementById('headerClientMeta');
 
-      const footerCompanyName = document.getElementById('footerCompanyName');
-      const footerAddress = document.getElementById('footerAddress');
-      const footerEmail = document.getElementById('footerEmail');
-      const footerPhone = document.getElementById('footerPhone');
-      const footerWebsite = document.getElementById('footerWebsite');
+      const companyTabName = document.getElementById('companyTabName');
+      const companyTabReg = document.getElementById('companyTabReg');
+      const companyTabAddressWrap = document.getElementById('companyTabAddressWrap');
+      const companyTabAddress = document.getElementById('companyTabAddress');
+      const companyTabEmailWrap = document.getElementById('companyTabEmailWrap');
+      const companyTabEmail = document.getElementById('companyTabEmail');
+      const companyTabPhoneWrap = document.getElementById('companyTabPhoneWrap');
+      const companyTabPhone = document.getElementById('companyTabPhone');
+      const companyTabWebsiteWrap = document.getElementById('companyTabWebsiteWrap');
+      const companyTabWebsite = document.getElementById('companyTabWebsite');
 
       const chatScrollArea = document.getElementById('chatScrollArea');
       const welcomeState = document.getElementById('welcomeState');
@@ -572,7 +682,6 @@
       const sendBtn = document.getElementById('sendBtn');
       const charCounter = document.getElementById('charCounter');
       const charLimitError = document.getElementById('charLimitError');
-      const charLimitHint = document.getElementById('charLimitHint');
 
       const setupModal = document.getElementById('setupModal');
       const setupForm = document.getElementById('setupForm');
@@ -594,6 +703,17 @@
       const reportForm = document.getElementById('reportForm');
       const reportReason = document.getElementById('reportReason');
       const reportNotes = document.getElementById('reportNotes');
+
+      const thinkingLevelSelect = document.getElementById('thinkingLevelSelect');
+      const includeThoughtsToggle = document.getElementById('includeThoughtsToggle');
+      const includeThoughtsLabel = document.getElementById('includeThoughtsLabel');
+      const thinkingLevelBadge = document.getElementById('thinkingLevelBadge');
+      const webSearchToggle = document.getElementById('webSearchToggle');
+      const webSearchLabel = document.getElementById('webSearchLabel');
+
+      const highThinkWarningModal = document.getElementById('highThinkWarningModal');
+      const cancelHighThinkBtn = document.getElementById('cancelHighThinkBtn');
+      const confirmHighThinkBtn = document.getElementById('confirmHighThinkBtn');
 
       const toastEl = document.getElementById('toast');
 
@@ -667,12 +787,9 @@
 
           if (client) {
             applyClientBranding(client, 'Loaded');
-          } else {
-            clientApiBadge.textContent = 'Empty';
           }
         } catch (err) {
-          clientApiBadge.textContent = 'Offline';
-          clientApiBadge.className = 'text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700';
+
         }
       }
 
@@ -701,34 +818,56 @@
         if (client.city && client.state) metaParts.push(client.city + ', ' + client.state);
         headerClientMeta.textContent = metaParts.join(' · ') || 'AI Customer Support Assistant';
 
-        // Footer branding
-        footerCompanyName.textContent = client.legalName || displayName;
+        // Sidebar Company Info Tab branding
+        if (companyTabName) companyTabName.textContent = client.legalName || displayName;
+
+        if (companyTabReg) {
+          if (client.registrationNumber) {
+            companyTabReg.textContent = 'Reg: ' + client.registrationNumber;
+            companyTabReg.classList.remove('hidden');
+          } else {
+            companyTabReg.classList.add('hidden');
+          }
+        }
 
         const addrParts = [client.officeAddress || client.registeredAddress, client.state, client.postalCode].filter(Boolean);
-        if (addrParts.length > 0) {
-          footerAddress.textContent = '· ' + addrParts.join(', ');
-          footerAddress.classList.remove('hidden');
+        if (companyTabAddress && companyTabAddressWrap) {
+          if (addrParts.length > 0) {
+            companyTabAddress.textContent = addrParts.join(', ');
+            companyTabAddressWrap.classList.remove('hidden');
+          } else {
+            companyTabAddressWrap.classList.add('hidden');
+          }
         }
 
-        if (client.primaryContactEmail) {
-          footerEmail.textContent = '· ' + client.primaryContactEmail;
-          footerEmail.href = 'mailto:' + client.primaryContactEmail;
-          footerEmail.classList.remove('hidden');
+        if (companyTabEmail && companyTabEmailWrap) {
+          if (client.primaryContactEmail) {
+            companyTabEmail.textContent = client.primaryContactEmail;
+            companyTabEmail.href = 'mailto:' + client.primaryContactEmail;
+            companyTabEmailWrap.classList.remove('hidden');
+          } else {
+            companyTabEmailWrap.classList.add('hidden');
+          }
         }
 
-        if (client.primaryContactPhone) {
-          footerPhone.textContent = '· ' + client.primaryContactPhone;
-          footerPhone.classList.remove('hidden');
+        if (companyTabPhone && companyTabPhoneWrap) {
+          if (client.primaryContactPhone) {
+            companyTabPhone.textContent = client.primaryContactPhone;
+            companyTabPhoneWrap.classList.remove('hidden');
+          } else {
+            companyTabPhoneWrap.classList.add('hidden');
+          }
         }
 
-        if (client.websiteUrl) {
-          footerWebsite.textContent = '· ' + client.websiteUrl.replace(/^https?:\/\//i, '');
-          footerWebsite.href = client.websiteUrl;
-          footerWebsite.classList.remove('hidden');
+        if (companyTabWebsite && companyTabWebsiteWrap) {
+          if (client.websiteUrl) {
+            companyTabWebsite.textContent = client.websiteUrl.replace(/^https?:\/\//i, '');
+            companyTabWebsite.href = client.websiteUrl;
+            companyTabWebsiteWrap.classList.remove('hidden');
+          } else {
+            companyTabWebsiteWrap.classList.add('hidden');
+          }
         }
-
-        clientApiBadge.textContent = statusText + ' ✓';
-        clientApiBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
       }
 
       /* ==================== 3. BACKEND PDF GENERATION API ==================== */
@@ -823,7 +962,6 @@
               : 'text-slate-400 font-medium ml-auto shrink-0');
 
         charLimitError.classList.toggle('hidden', !overLimit);
-        charLimitHint.classList.toggle('hidden', overLimit);
 
         chatForm.classList.toggle('border-rose-500', overLimit);
         chatForm.classList.toggle('bg-rose-50/50', overLimit);
@@ -967,8 +1105,8 @@
           const olMatch = line.match(/^(?:\*\*)?(\d+)[.)]\s+(.+)$/);
           if (olMatch) {
             if (inUl) { htmlParts.push('</ul>'); inUl = false; }
-            if (!inOl) { htmlParts.push('<ol class="space-y-2 my-2.5">'); inOl = true; }
-            htmlParts.push(`<li class="flex items-start gap-2.5 bg-slate-50/90 border border-slate-200/75 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800"><span class="w-5 h-5 rounded-full bg-blue-100 text-blue-700 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${olMatch[1]}</span><span class="leading-relaxed">${inlineFormat(olMatch[2].replace(/\*\*$/, ''))}</span></li>`);
+            if (!inOl) { htmlParts.push('<ol class="list-none pl-0 space-y-2 my-2.5">'); inOl = true; }
+            htmlParts.push(`<li class="flex items-start gap-2.5 bg-[#f8f9fa] border border-slate-200/75 rounded-2xl px-4 py-2.5 text-sm text-[#1f1f1f]"><span class="w-5 h-5 rounded-full bg-blue-100 text-blue-700 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${olMatch[1]}</span><span class="leading-relaxed flex-1">${inlineFormat(olMatch[2].replace(/\*\*$/, ''))}</span></li>`);
             i++;
             continue;
           }
@@ -976,8 +1114,8 @@
           const ulMatch = line.match(/^[-*•]\s+(.+)$/);
           if (ulMatch) {
             if (inOl) { htmlParts.push('</ol>'); inOl = false; }
-            if (!inUl) { htmlParts.push('<ul class="space-y-1.5 my-2 pl-1">'); inUl = true; }
-            htmlParts.push(`<li class="flex items-start gap-2 text-sm text-slate-800 leading-relaxed"><span class="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0 mt-2"></span><span>${inlineFormat(ulMatch[1])}</span></li>`);
+            if (!inUl) { htmlParts.push('<ul class="list-none space-y-1.5 my-2 pl-3">'); inUl = true; }
+            htmlParts.push(`<li class="flex items-start gap-2.5 text-sm text-[#1f1f1f] leading-relaxed"><span class="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0 mt-2"></span><span class="flex-1">${inlineFormat(ulMatch[1])}</span></li>`);
             i++;
             continue;
           }
@@ -1021,15 +1159,47 @@
         sidebarSessionId.textContent = state.sessionId ? state.sessionId.slice(0, 12) + '...' : '—';
         welcomeUserName.textContent = state.userCode ? state.userCode.split('@')[0] : 'Insurance Assistant';
 
-        if (state.demoMode) {
-          modeToggleBtn.textContent = 'Demo Mode';
-          modeToggleBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200 transition cursor-pointer';
-          modeHintText.textContent = 'Simulating Ask, Client Info & Suggestion cards locally.';
-        } else {
-          modeToggleBtn.textContent = 'Live API';
-          modeToggleBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 hover:bg-emerald-200 transition cursor-pointer';
-          modeHintText.textContent = '3 APIs active via ' + state.urlSource;
-        }
+
+      }
+
+      function formatThoughtContent(rawText) {
+        if (!rawText) return '';
+        const domainMap = {
+          CUSTOMER_CONTACT: 'Contact Details',
+          CUSTOMER_PROFILE: 'Customer Profile',
+          POLICY_CORE: 'Policy Records',
+          PAYMENT_SUMMARY: 'Payment & Billing',
+          DIAGNOSTIC: 'Policy Health Diagnostics',
+          CLAIMS: 'Claims & Eligibility',
+          KYC: 'KYC Verification',
+          BENEFICIARY: 'Beneficiary Details',
+          GENERAL: 'General Insurance'
+        };
+
+		// Added the 'i' flag at the end of the regex (/gi)
+		let cleaned = rawText.replace(/\[([A-Z_]+(?:\s*,\s*[A-Z_]+)*)\]/gi, (_, list) => {
+		  return list
+		    .split(',')
+		    .map((d) => {
+		      const key = d.trim().toUpperCase(); // Normalize to uppercase for map lookup
+		      return (
+		        domainMap[key] ||
+		        key.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
+		      );
+		    })
+		    .join(' & ');
+		});
+
+        const lines = cleaned.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        return lines.map((line) => {
+          const formatted = escapeHtml(line)
+            .replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-[#1f1f1f]">$1</strong>')
+            .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-slate-200/70 text-slate-800 text-[11px] font-mono">$1</code>');
+          if (/^[-*•]\s+/.test(line)) {
+            return `<div class="flex items-start gap-2 py-0.5"><span class="w-1.5 h-1.5 rounded-full bg-purple-400 shrink-0 mt-1.5"></span><span>${formatted.replace(/^[-*•]\s+/, '')}</span></div>`;
+          }
+          return `<p class="mb-1.5 last:mb-0 leading-relaxed">${formatted}</p>`;
+        }).join('');
       }
 
       /* ==================== RENDER MESSAGES ==================== */
@@ -1056,42 +1226,66 @@
             `;
           } else {
             wrapper.classList.add('flex', 'items-start', 'gap-3');
-            const isWaitingOnly = msg.waiting && !msg.content;
+            const isWaitingOnly = msg.waiting && !msg.content && !msg.thought;
+            const showThinkingBox = Boolean(msg.thought) || msg.waiting || Boolean(msg.thoughtRequested);
+
+            let thoughtHtml = '';
+            if (showThinkingBox) {
+              const isStillThinking = msg.waiting && !msg.content;
+              const levelLabelMap = { MINIMAL: 'Minimal', LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High' };
+              const levelTag = levelLabelMap[msg.thinkingLevel || state.thinkingLevel] || 'Low';
+              const thoughtHeaderText = isStillThinking
+                ? 'Thinking'
+                : (msg.thoughtDurationSec ? `Thinking (${msg.thoughtDurationSec}s)` : 'Thinking');
+              const chevronClass = msg.thoughtOpen ? 'thought-chevron open' : 'thought-chevron';
+              const bodyHiddenClass = msg.thoughtOpen ? '' : 'hidden';
+              const headerIcon = isStillThinking
+                ? '<span class="flex items-center gap-1"><span class="thinking-dot" style="width:5px;height:5px;"></span><span class="thinking-dot" style="width:5px;height:5px;"></span><span class="thinking-dot" style="width:5px;height:5px;"></span></span>'
+                : '<i data-lucide="sparkles" class="w-3.5 h-3.5 text-purple-600"></i>';
+
+              let thoughtBodyInner = '';
+              if (msg.thought) {
+                thoughtBodyInner = formatThoughtContent(msg.thought);
+              } else if (isStillThinking) {
+                thoughtBodyInner = `<div class="space-y-2 py-1 max-w-md"><div class="shimmer-bar w-5/6"></div><div class="shimmer-bar w-2/3"></div></div>`;
+              } else {
+                thoughtBodyInner = `<span class="text-slate-400 italic">Completed reasoning for this response.</span>`;
+              }
+
+              thoughtHtml = `
+                <div class="thought-box">
+                  <button type="button" data-action="toggle-thought" data-id="${msg.id}" class="thought-toggle">
+                    <span class="flex items-center gap-2">
+                      ${headerIcon}
+                      <span>${escapeHtml(thoughtHeaderText)}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-50 text-purple-700 border border-purple-200/70">${escapeHtml(levelTag)}</span>
+                    </span>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 ${chevronClass}"></i>
+                  </button>
+                  <div class="thought-body ${bodyHiddenClass}">${thoughtBodyInner}</div>
+                </div>
+              `;
+            }
 
             let cardContentHtml = '';
             let suggestionsHtml = '';
 
-            if (isWaitingOnly) {
-              cardContentHtml = `
-                <div class="space-y-3 py-1">
-                  <div class="flex items-center gap-3">
-                    <div class="flex items-center gap-1.5">
-                      <span class="thinking-dot"></span>
-                      <span class="thinking-dot"></span>
-                      <span class="thinking-dot"></span>
-                    </div>
-                    <span class="waiting-phrase text-xs font-medium text-slate-500">${escapeHtml(msg.waitingText || WAITING_PHRASES[0])}</span>
-                  </div>
-                  <div class="space-y-2 max-w-md">
-                    <div class="shimmer-bar w-5/6"></div>
-                    <div class="shimmer-bar w-2/3"></div>
-                  </div>
-                </div>
-              `;
+            if (isWaitingOnly || (msg.waiting && !msg.content && msg.thought)) {
+              cardContentHtml = thoughtHtml;
             } else {
               const { mainBody, suggestions } = parseResponseAndSuggestions(msg.content);
               const streamingCursor = msg.waiting ? '<span class="stream-cursor"></span>' : '';
-              cardContentHtml = `<div class="prose-content">${formatRichMarkdown(mainBody || msg.content)}${streamingCursor}</div>`;
+              cardContentHtml = `${thoughtHtml}<div class="prose-content">${formatRichMarkdown(mainBody || msg.content)}${streamingCursor}</div>`;
 
               if (!msg.waiting && suggestions.length > 0) {
                 const buttons = suggestions.map((s, sIdx) => `
                   <button type="button" data-suggestion="${escapeHtml(s)}"
-                    class="suggestion-card group w-full text-left flex items-center justify-between gap-3 px-4 py-3 rounded-2xl cursor-pointer ${state.isStreaming ? 'opacity-50 pointer-events-none' : ''}">
-                    <span class="flex items-start gap-3 min-w-0">
-                      <span class="w-6 h-6 rounded-full gemini-sparkle text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-xs">${sIdx + 1}</span>
-                      <span class="text-xs font-medium text-slate-800 group-hover:text-blue-900 leading-relaxed">${escapeHtml(s)}</span>
+                    class="suggestion-card group w-full h-full text-left flex flex-col justify-between gap-2.5 p-3.5 rounded-2xl cursor-pointer ${state.isStreaming ? 'opacity-50 pointer-events-none' : ''}">
+                    <span class="flex items-start gap-2.5 min-w-0">
+                      <span class="w-5 h-5 rounded-full gemini-sparkle text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-xs">${sIdx + 1}</span>
+                      <span class="text-xs font-medium text-[#1f1f1f] group-hover:text-blue-900 leading-snug">${escapeHtml(s)}</span>
                     </span>
-                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-[11px] font-semibold text-blue-600 border border-blue-200/80 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition shrink-0">
+                    <span class="inline-flex items-center gap-1 self-end px-2.5 py-0.5 rounded-full bg-white text-[11px] font-semibold text-blue-600 border border-blue-200/80 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition shrink-0">
                       <span>Ask</span>
                       <i data-lucide="arrow-right" class="w-3 h-3"></i>
                     </span>
@@ -1107,7 +1301,7 @@
                       </div>
                       <span class="text-[10px] text-slate-400">Click to run</span>
                     </div>
-                    <div class="space-y-2">${buttons}</div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">${buttons}</div>
                   </div>
                 `;
               }
@@ -1158,27 +1352,7 @@
         scrollToBottom();
       }
 
-      /* ==================== WAITING PHRASES & SSE ASK API ==================== */
-      function startWaitingAnimation(assistantMsg) {
-        let phraseIdx = 0;
-        assistantMsg.waitingText = WAITING_PHRASES[0];
-        clearInterval(state.waitingTimerId);
-        state.waitingTimerId = setInterval(() => {
-          if (!assistantMsg.waiting || assistantMsg.content) {
-            clearInterval(state.waitingTimerId);
-            return;
-          }
-          phraseIdx = (phraseIdx + 1) % WAITING_PHRASES.length;
-          assistantMsg.waitingText = WAITING_PHRASES[phraseIdx];
-          const phraseEl = messagesContainer.querySelector(`[data-msg-id="${assistantMsg.id}"] .waiting-phrase`);
-          if (phraseEl) phraseEl.textContent = assistantMsg.waitingText;
-        }, 1700);
-      }
-
-      function stopWaitingAnimation() {
-        clearInterval(state.waitingTimerId);
-        state.waitingTimerId = null;
-      }
+      /* ==================== SSE ASK API ==================== */
 
       async function sendPrompt(promptText) {
         const cleanPrompt = promptText.trim();
@@ -1201,18 +1375,22 @@
           id: generateUuid(),
           role: 'assistant',
           content: '',
+          thought: '',
+          thoughtRequested: state.includeThoughts,
+          thinkingLevel: state.thinkingLevel,
+          thoughtOpen: true,
+          thoughtStartTime: Date.now(),
+          thoughtDurationSec: null,
           model: '',
           promptTokens: 0,
           completionTokens: 0,
           totalTokens: 0,
           timestamp: new Date().toISOString(),
           waiting: true,
-          waitingText: WAITING_PHRASES[0],
           reported: false
         };
         state.messages.push(assistantMsg);
         renderMessages();
-        startWaitingAnimation(assistantMsg);
 
         try {
           if (state.demoMode) {
@@ -1221,16 +1399,14 @@
             await streamLiveAskApi(cleanPrompt, assistantMsg);
           }
         } catch (err) {
-          stopWaitingAnimation();
           assistantMsg.waiting = false;
           if (!assistantMsg.content) {
             assistantMsg.content =
-              'Unable to reach the Ask API (`' + state.endpoints.ask + '`). Ensure the backend is running or switch to **Demo Mode** in the sidebar.';
+              'Unable to reach the assistant right now. Please try again in a moment.';
           }
           assistantMsg.model = assistantMsg.model || 'connection-error';
-          showToast('Connection failed — try Demo Mode to test UI');
+          showToast('Connection failed. Please try again.');
         } finally {
-          stopWaitingAnimation();
           assistantMsg.waiting = false;
           state.isStreaming = false;
           renderMessages();
@@ -1260,7 +1436,10 @@
             prompt: cleanPrompt,
             sessionId: state.sessionId,
             conversationId: state.conversationId,
-            customerNumber: state.customerNumber
+            customerNumber: state.customerNumber,
+            thinkingLevel: state.thinkingLevel,
+            googleSearchRetrieval: state.googleSearchRetrieval,
+            includeThoughts: state.includeThoughts
           })
         });
 
@@ -1306,15 +1485,75 @@
         if (typeof chunkObj.promptTokens === 'number' && chunkObj.promptTokens > 0) assistantMsg.promptTokens = chunkObj.promptTokens;
         if (typeof chunkObj.completionTokens === 'number' && chunkObj.completionTokens > 0) assistantMsg.completionTokens = chunkObj.completionTokens;
         if (chunkObj.timestamp) assistantMsg.timestamp = chunkObj.timestamp;
+        const eventType = (chunkObj.eventType || '').toUpperCase();
+
+        if (eventType === 'STATUS') {
+          if (chunkObj.content) {
+            if (!assistantMsg.thoughtStartTime) assistantMsg.thoughtStartTime = Date.now();
+            assistantMsg.thought += (assistantMsg.thought ? '\n' : '') + chunkObj.content;
+            assistantMsg.thoughtOpen = true;
+            renderMessages();
+          }
+          return;
+        }
+
+        if (eventType === 'THOUGHT') {
+          if (chunkObj.content) {
+              if (!assistantMsg.thoughtStartTime) assistantMsg.thoughtStartTime = Date.now();
+            assistantMsg.thought += chunkObj.content;
+            assistantMsg.thoughtOpen = true;
+            renderMessages();
+          }
+          return;
+        }
+
+        if (eventType === 'COMPLETE' || chunkObj.completed === true) {
+          if (assistantMsg.thoughtStartTime && assistantMsg.thoughtDurationSec === null) {
+            assistantMsg.thoughtDurationSec = Math.max(1, Math.round((Date.now() - assistantMsg.thoughtStartTime) / 1000));
+          }
+          assistantMsg.waiting = false;
+          renderMessages();
+          return;
+        }
+
+        if (eventType === 'ERROR') {
+          assistantMsg.waiting = false;
+          if (chunkObj.content) assistantMsg.content += chunkObj.content;
+          renderMessages();
+          return;
+        }
+
+        // Default / CONTENT
         if (chunkObj.content) {
-          if (assistantMsg.waiting) stopWaitingAnimation();
+          if (assistantMsg.thoughtStartTime && assistantMsg.thoughtDurationSec === null) {
+            assistantMsg.thoughtDurationSec = Math.max(1, Math.round((Date.now() - assistantMsg.thoughtStartTime) / 1000));
+          }
           assistantMsg.content += chunkObj.content;
           renderMessages();
         }
       }
 
       async function streamDemoResponse(cleanPrompt, assistantMsg) {
-        await new Promise((r) => setTimeout(r, 1000));
+        await new Promise((r) => setTimeout(r, 600));
+        if (state.includeThoughts) {
+          const thoughtChunks = [
+            `Thinking level: ${state.thinkingLevel}. Analyzing customer ${state.customerNumber || 'context'} request: "${cleanPrompt}".\n`,
+            '1. Checking customer contact details (primary & alternate email) via CustomerContactTool.\n',
+            '2. Fetching active policies and beneficiary allocation percentages via PolicyCoreTool & PolicyBeneficiaryTool.\n',
+            '3. Organizing verified values into a structured summary with actionable read-only next steps.'
+          ];
+          for (const tPiece of thoughtChunks) {
+            applyStreamChunk({
+              sessionId: state.sessionId,
+              model: 'gemini-3.1-flash-lite',
+              eventType: 'THOUGHT',
+              content: tPiece,
+              completed: false,
+              timestamp: new Date().toISOString()
+            }, assistantMsg);
+            await new Promise((r) => setTimeout(r, 320));
+          }
+        }
         const chunks = [
           'Your primary email address on file is **yogesh.chouriwar@pmix.co.in**, with an alternate email registered as **gayatrichauriwar079@gmail.com**.\n\n',
           '### Active Policies & Beneficiaries\n\n',
@@ -1335,6 +1574,7 @@
             sessionId: state.sessionId,
             conversationId: generateUuid(),
             model: 'gemini-3.1-flash-lite',
+            eventType: 'CONTENT',
             content: piece,
             completed: false,
             timestamp: new Date().toISOString(),
@@ -1410,6 +1650,7 @@
         } catch (err) {}
 
         updateSessionUi();
+        updateThinkingUi();
         closeSetupModal();
         await fetchActiveClientInfo();
         showToast('Session ready for ' + cust);
@@ -1439,12 +1680,24 @@
       sidebarBackdrop.addEventListener('click', () => { state.sidebarCollapsed = true; applySidebarState(); });
       window.addEventListener('resize', applySidebarState);
 
-      modeToggleBtn.addEventListener('click', async () => {
-        state.demoMode = !state.demoMode;
-        updateSessionUi();
-        await fetchActiveClientInfo();
-        showToast(state.demoMode ? 'Switched to Demo Mode' : 'Switched to Live API Mode');
-      });
+      function switchSidebarTab(tab) {
+        const isSession = tab === 'session';
+        panelSession.classList.toggle('hidden', !isSession);
+        panelCompany.classList.toggle('hidden', isSession);
+
+        tabSessionBtn.setAttribute('aria-selected', String(isSession));
+        tabCompanyBtn.setAttribute('aria-selected', String(!isSession));
+
+        tabSessionBtn.className = isSession
+          ? 'flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-full text-xs font-semibold bg-white text-[#1f1f1f] shadow-2xs transition cursor-pointer'
+          : 'flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-full text-xs font-medium text-[#5f6368] hover:text-[#1f1f1f] transition cursor-pointer';
+
+        tabCompanyBtn.className = !isSession
+          ? 'flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-full text-xs font-semibold bg-white text-[#1f1f1f] shadow-2xs transition cursor-pointer'
+          : 'flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-full text-xs font-medium text-[#5f6368] hover:text-[#1f1f1f] transition cursor-pointer';
+      }
+      if (tabSessionBtn) tabSessionBtn.addEventListener('click', () => switchSidebarTab('session'));
+      if (tabCompanyBtn) tabCompanyBtn.addEventListener('click', () => switchSidebarTab('company'));
 
       downloadPdfBtn.addEventListener('click', downloadChatAsPdf);
 
@@ -1493,9 +1746,87 @@
         const action = actionBtn.getAttribute('data-action');
         const msg = state.messages.find((m) => m.id === actionBtn.getAttribute('data-id'));
         if (!msg) return;
-        if (action === 'copy') copyText(msg.content);
+        if (action === 'toggle-thought') {
+          msg.thoughtOpen = !msg.thoughtOpen;
+          renderMessages();
+        } else if (action === 'copy') copyText(msg.content);
         else if (action === 'share') openShareModal(msg);
         else if (action === 'report') openReportModal(msg.id);
+      });
+
+      /* ==================== THINKING LEVEL & WARNING MODAL ==================== */
+      const THINKING_HINTS = {
+        MINIMAL: 'Minimal thinking · Fastest response',
+        LOW: 'Low thinking · Optimized tokens',
+        MEDIUM: 'Medium thinking · Balanced depth',
+        HIGH: 'High / Max thinking · High token usage'
+      };
+
+      function updateThinkingUi() {
+        thinkingLevelSelect.value = state.thinkingLevel;
+        thinkingLevelBadge.textContent = THINKING_HINTS[state.thinkingLevel] || '';
+        thinkingLevelBadge.className = state.thinkingLevel === 'HIGH'
+          ? 'text-[10px] font-semibold text-amber-600'
+          : 'text-[10px] font-medium text-slate-400';
+
+        includeThoughtsToggle.setAttribute('aria-pressed', String(state.includeThoughts));
+        includeThoughtsLabel.textContent = state.includeThoughts ? 'Thoughts: ON' : 'Thoughts: OFF';
+        includeThoughtsToggle.className = state.includeThoughts
+          ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-purple-100 text-purple-800 border border-purple-200 hover:bg-purple-200/70 transition cursor-pointer'
+          : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200/70 transition cursor-pointer';
+
+        webSearchToggle.setAttribute('aria-pressed', String(state.googleSearchRetrieval));
+        webSearchLabel.textContent = state.googleSearchRetrieval ? 'Web Search: ON' : 'Web Search: OFF';
+        webSearchToggle.className = state.googleSearchRetrieval
+          ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-100 text-blue-800 border border-blue-200 hover:bg-blue-200/70 transition cursor-pointer'
+          : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200/70 transition cursor-pointer';
+      }
+
+      function openHighThinkWarning() {
+        highThinkWarningModal.classList.remove('hidden');
+        highThinkWarningModal.classList.add('flex');
+      }
+
+      function closeHighThinkWarning() {
+        highThinkWarningModal.classList.add('hidden');
+        highThinkWarningModal.classList.remove('flex');
+      }
+
+      thinkingLevelSelect.addEventListener('change', () => {
+        const chosen = thinkingLevelSelect.value;
+        if (chosen === 'HIGH' && state.thinkingLevel !== 'HIGH') {
+          openHighThinkWarning();
+          return;
+        }
+        state.previousThinkingLevel = state.thinkingLevel;
+        state.thinkingLevel = chosen;
+        updateThinkingUi();
+        showToast('Thinking level set to ' + chosen);
+      });
+
+      cancelHighThinkBtn.addEventListener('click', () => {
+        thinkingLevelSelect.value = state.thinkingLevel;
+        closeHighThinkWarning();
+      });
+
+      confirmHighThinkBtn.addEventListener('click', () => {
+        state.previousThinkingLevel = state.thinkingLevel;
+        state.thinkingLevel = 'HIGH';
+        updateThinkingUi();
+        closeHighThinkWarning();
+        showToast('High / Max thinking enabled (higher token usage)');
+      });
+
+      includeThoughtsToggle.addEventListener('click', () => {
+        state.includeThoughts = !state.includeThoughts;
+        updateThinkingUi();
+        showToast(state.includeThoughts ? 'Live thinking display enabled' : 'Live thinking display hidden');
+      });
+
+      webSearchToggle.addEventListener('click', () => {
+        state.googleSearchRetrieval = !state.googleSearchRetrieval;
+        updateThinkingUi();
+        showToast(state.googleSearchRetrieval ? 'Google Web Search enabled' : 'Google Web Search disabled');
       });
 
       closeShareModal.addEventListener('click', closeShare);
@@ -1516,6 +1847,7 @@
         applySidebarState();
         await loadApiConfigFromUrlHtml();
         updateSessionUi();
+        updateThinkingUi();
         updateCharLimitState();
         renderMessages();
         if (window.lucide) window.lucide.createIcons();
